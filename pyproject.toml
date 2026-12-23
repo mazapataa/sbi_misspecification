@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "msbi"
+version = "0.1.0"
+description = "Detectable and absorbed misspecification in amortized SBI (toy-model phase)"
+readme = "README.md"
+requires-python = ">=3.13"
+dependencies = [
+    "numpy", "scipy", "pandas", "torch", "sbi", "zuko", "pqm",
+    "scikit-learn", "matplotlib", "pyyaml", "pyarrow",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "jupyterlab", "ipykernel", "jupytext", "papermill", "nbconvert"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

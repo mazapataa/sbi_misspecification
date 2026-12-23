@@ -1,0 +1,28 @@
+# SEALED held-out discrepancy family, k-space part (sealed 2026-12-23).
+# Do NOT load in development code (CLAUDE.md rule 6). Used only at milestones marked "uses held-out" (M7).
+# SHA-256 is recorded in configs/heldout.sha256. Pixel-space families: configs/heldout_pixel.yaml.
+#
+# Each profile is delta_lnP(k) = ln(P*(k) / P_theta0(k)), with k in absolute units (the pilot's units,
+# k0 = 1). The same formula and constants are used at every area L; nothing is rescaled with L.
+# amplitude_multipliers multiply each profile's base amplitude (same multipliers as development).
+amplitude_multipliers: [0.25, 0.5, 1.0, 1.5, 2.0]
+
+profiles:
+  H-osc:
+    description: zero-mean log-periodic wiggle (BAO-like)
+    formula: "ln(1 + a * sin(2*pi*ln(k)/P_osc + phi))"
+    base_amplitude: {a: 0.05}
+    constants: {P_osc: 2.0, phi: 0.0}
+    # P_osc = 2.0 in ln k gives 2.99 periods over 2k_f..5 at L = 1000 (ln(5/(2*2*pi/1000)) = 5.986).
+
+  H-lowk:
+    description: large-scale suppression (finite-box-like); opposite end of k from S1-S4
+    formula: "ln(1 - a * (1 - S2(k, kb, p)))   with S2(k, kb, p) = x/(1+x), x = (k/kb)^p"
+    base_amplitude: {a: 0.10}
+    constants: {kb: 0.3, p: 2}
+
+  H-floor:
+    description: additive white-noise floor (misspecified noise level); high-k enhancement
+    formula: "ln(1 + c * k^2)   i.e. P* = P_theta0 + c, since P_theta0 = k^-2 at theta0 = (0, 2)"
+    base_amplitude: {c: 0.01}
+    constants: {}

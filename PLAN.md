@@ -1,0 +1,174 @@
+# PLAN.md: four-week development plan
+
+How to use this plan: work through the milestones in order. Each has deliverables, the notebook that explains it, any scripts it needs, acceptance tests and a compute note. Tick a box only when its acceptance test passes. At each **decision point (DP)**, stop and ask the user.
+
+Compute notes use **your machine** (Apple M5, 10 cores, 16 GB; measured in M0, see `results/bench/bench.json`):
+
+- NPE: ≈ 3.1×10⁴ sample-passes/s on CPU.
+- CNN at 64²: 449 maps/s on CPU and 7,447 maps/s on MPS.
+- CNN at 128²: 134 maps/s on CPU and 1,759 maps/s on MPS.
+
+The Linux 4-vCPU baseline is in brackets where useful.
+
+---
+
+## Week 1
+
+### M0: Setup, environment and benchmark (day 1). DONE 23 Dec 2026
+
+Status: M0 complete 23 Dec 2026. The held-out files (`heldout.yaml`, `heldout_pixel.yaml`) are sealed and hashed in `configs/heldout.sha256`.
+
+- [x] Create the layout from CLAUDE.md §6, plus `pyproject.toml` (package `msbi`, src layout) and `pip install -e .`
+- [x] Create a virtual environment from `requirements.txt`, then register the kernel: `python -m ipykernel install --user --name msbi`
+- [x] Run `reference/smoke_test_sbi.py` and `reference/bench_cnn.py`, and save their output to `results/bench/` (`bench.json`: NPE sample-passes/s, CNN maps/s at 64² and 128², CPU count, RAM, OS)
+- [x] Write `configs/thresholds.yaml`:
+  - b_tol = 0.3
+  - γ²_req = 130 (β = 0.5) and 280 (β = 0.9)
+  - H2 relative error: pass ≤ 0.25, fail > 0.5
+  - H3 balanced accuracy ≥ 0.8; class-recall chance level 0.25
+  - coverage tolerance ±0.03
+- [x] Write `configs/heldout.yaml`, the sealed held-out family. Have the user choose its parameters, or generate them with a fixed seed, and do not look at results from it until M7.
+- [x] `notebooks/00_overview`: the project in one page, the absorbed/detectable split with one diagram, a map of the notebooks, and how to load results.
+- [x] Add `tests/test_config.py`, so that pytest collects at least one test (with no tests, `pytest -q` exits with code 5). It checks:
+  - the values in `configs/thresholds.yaml`;
+  - that `configs/heldout.yaml`, once sealed, matches its recorded SHA-256 in `configs/heldout.sha256`;
+  - that `msbi` imports.
+- [x] Seal `configs/heldout.yaml` (and `heldout_pixel.yaml`) after the user approves the profiles, then make the first commit.
+- [x] Lab workstation: not used in the toy-model phase (decision of 23 Dec 2026). All runs are local.
+  - Decisions of 23 Dec 2026: H-osc, H-lowk and H-floor approved (P_osc = 2.0, φ = 0; multipliers {0.25, 0.5, 1, 1.5, 2}); pixel-space families (Gaussian window σ = 0.75 px; 0.5% artifacts at +5 s.d.) sealed as a written specification in `configs/heldout_pixel.yaml`, to be implemented exactly in M2.
+- **Acceptance:** `pytest -q` exits 0 with at least one collected test; `papermill` runs notebook 00; the bench file exists; heldout.yaml is sealed and hashed.
+
+### M1: Analytic Gaussian-field testbed (days 1–2)
+
+- [ ] `spectra.py`: log-spaced bins, N_b, the binned gamma sampler, the Whittle fit (vectorized Newton, as in `reference/toy_checks_rq1_rq2_rq3.py`), Fisher matrix, b_lin, θ†, λ
+- [ ] `discrepancy.py`: S1–S5, D1 (pure tilt), D3 (orthogonal by construction at a given k_max), A1. Each is a function of k, kept in a registry keyed by name.
+- [ ] `fields.py`: the 2-D Gaussian field by FFT, matching spectra.py. Test: the mean binned P̂ over 2,000 maps agrees with P within 3 standard errors per bin.
+- [ ] `geometry.py`: Π, Δ⊥, γ² (analytic version)
+- [ ] Tests that reproduce CLAUDE.md §3:
+  - S1's γ² = 0.0285 ± 0.002 at L = 250;
+  - ‖b_lin − (θ† − θ0)‖ / ‖θ† − θ0‖ (both in σ units) is ≤ 1% for S1, S2, S3 and S5, and ≤ 3% for S4. For S4 the ln A component alone is off by 22% (3.16σ against 4.06σ), so also report the error per component;
+  - **for every profile and area, b_res equals b_lin − (θ† − θ0) to within 1e-10σ** (the exact identity), with no blanket "residual ≈ 0" assertion;
+  - for A1, b = 0 and λ = 0 to 1e-12, and γ² returns NaN.
+- [ ] `notebooks/01_testbeds`: show fields, spectra, the discrepancy profiles and the gamma likelihood check. Light computation only.
+- **Acceptance:** tests pass; notebook 01 runs in under 2 minutes.
+
+### M2: WP1 analytic and simulated geometry (days 3–5)
+
+- [ ] `notebooks/02_wp1_geometry_analytic`: reproduce the pilot table (γ², oracle k_max, the GoF rule's k_max, P(bias > 0.3σ)) for 4 areas × 7 profiles, inline (about 5 s). Explain why γ² does not depend on area.
+- [ ] Lognormal fields and Poisson catalogs in `fields.py`, with tests: unit mean; variance of the lognormal against the analytic formula.
+- [ ] `summaries.py`: power spectrum, peak counts (fixed thresholds in units of the field's standard deviation), multiscale wavelet ℓ1 norm (difference of Gaussians at 4–5 scales). Test: all are deterministic for a fixed seed, and shapes are correct.
+- [ ] `geometry.py` simulated version: J by central finite differences with common random numbers (the same seeds at θ ± h), C from 2,000 simulations at θ0 with the Hartlap correction, then γ² per summary.
+- [ ] `scripts/run_wp1.py` with `configs/wp1_lognormal.yaml`: Gaussian and lognormal fields × {PS, peaks, ℓ1} × 3 areas (N = 64, 128, 256) × the development profiles. Compute: about 1.6×10⁶ maps at roughly 6×10⁵ FLOPs each, plus summaries, which is minutes to about 1 h of CPU. Store summaries only.
+- [ ] `notebooks/03_wp1_geometry_simulated`: load the results, plot γ² by summary and area against the thresholds, and state H1 pass/fail with intervals (bootstrap over simulations).
+- **DP1 (end of week 1).** Ask the user.
+  - If **every** γ² < γ²_req: drop the detection-based scale rule, and WP1 becomes the geometry/negative-result note.
+  - If some summary reaches γ² ≥ 280 on lognormal fields: add M2b, testing the label-free scale-selection rule against the oracle cut, using that summary.
+
+---
+
+## Week 2
+
+### M3: NPE training and calibration (days 6–7)
+
+- [ ] `npe.py`: train an sbi NPE (MAF or NSF) on summaries; batch posterior sampling; posterior mean and standard deviation; SBC ranks and TARP-style coverage at 68% and 95% on 1,000 held-in test simulations.
+- [ ] `scripts/train_npe.py` with `configs/wp2_npe_*.yaml`: summaries {PS, best HOS} × fields {Gaussian, lognormal} × areas {64², 128²} × 3 seeds, with 5×10⁴ simulations and early stopping. That is about 24 trainings × ~8 min ≈ 3–4 CPU-h; run it in the background.
+- [ ] Test `test_npe_smoke.py`: on the M0 smoke-test toy (box prior [−3, 3]², x = θ + 0.3·noise), training runs to convergence with no 30-epoch cap. The posterior mean must be within 0.05 of the analytic value, and the s.d. within 10% of 0.30. The M0 smoke test, capped at 30 epochs, gave 0.261, which is 13% low. Also check 68% and 95% coverage within ±0.03 on 1,000 test simulations. This turns the M0 under-dispersion into a pass/fail check.
+- [ ] `notebooks/04_npe_calibration`: load the runs and show coverage curves and SBC histograms. Flag any run with coverage error above ±0.03.
+- **Acceptance:** every NPE used downstream passes the coverage tolerance. Otherwise retrain, or use an ensemble of seeds.
+
+### M4: WP2 influence maps on summaries (days 8–10)
+
+- [ ] `influence.py`:
+  - (a) the covariance estimator from 512 forward simulations at posterior samples (whitening by C^{-1/2});
+  - (b) the finite-difference Jacobian of the posterior mean (2d evaluations × 2,000 samples);
+  - template propagation b̂ = I·Δ̂_K, where Δ̂_K is the mean paired difference from K runs of the alternative simulator at θ_ref with common seeds.
+- [ ] Positive-control test: on the Gaussian testbed with the exact likelihood (no NPE), estimator (a) reproduces b_lin within 5%.
+- [ ] First-order-validity diagnostic (INFERRED from the identity in CLAUDE.md §3, tested on the Gaussian toy only):
+  - Report |I·r_obs| next to each template prediction, where r_obs is the observed fit residual. It estimates the template's second-order error.
+  - Flag predictions where |I·r_obs| > 0.25·|b̂|.
+  - Check on S4 that the flag fires where b_lin is off by more than 3%.
+  - On noisy data r_obs contains noise too: calibrate the flag on A1 (null) realizations.
+- [ ] Negative-control test: the A1 template gives |b̂| ≤ 0.05.
+- [ ] Baselines, all with the same K runs: (i) the direct posterior shift from passing the K runs through the NPE; (ii) the Fisher formula F⁻¹JᵀC⁻¹Δ̂_K; (iii) the influence map. Ground truth: the realized bias from 200 noise realizations per case, with unlimited simulation.
+- [ ] `scripts/run_wp2.py`: 7 profiles × 5 amplitudes × 5 θ0 × 2 areas × K ∈ {1, 5, 25}. Roughly 2 CPU-h.
+- [ ] `notebooks/05_wp2_influence`: the error of each method against K, broken down by summary type; the decomposition of predicted bias by scale band.
+- **DP2 (end of week 2).** Ask the user. If the error on the Gaussian field exceeds 0.5 while the exact-likelihood control passes, the cause is amortization. Diagnose summary insufficiency (compare against the sufficient PS) and posterior approximation (compare seeds and an ensemble) before going to the CNN.
+
+---
+
+## Week 3
+
+### M5: WP2 CNN stage (days 11–13)
+
+- [ ] `nets.py`: a small CNN compressor (as in `reference/bench_cnn.py`, with a 16-dim output) feeding the NPE flow. The training script supports `--device`.
+- [ ] **MPS-versus-CPU calibration check first.** Train seed 0 at a reduced budget (5×10⁵ passes) on both CPU and MPS. Pass if:
+  - the posterior means on 200 test maps agree within 0.1 posterior s.d.;
+  - 68% and 95% coverage differ by ≤ 0.03.
+  
+  If it fails, run the CNN stage on CPU.
+- [ ] Train on lognormal 64² maps, 5×10⁴ maps × about 50 epochs ≈ 2.5×10⁶ passes, with 3 seeds.
+  - Compute on your machine: ≈ 5.6 min per run on MPS (≈ 93 min on CPU), so 3 seeds take ≈ 0.3 h on MPS (≈ 4.6 h on CPU).
+  - MPS was measured on the CNN step with synthetic data only. Data generation and flow training add time, so budget 2× until it has been measured.
+  - Store the training maps as a float32 memmap (≈ 0.8 GB), or generate them on the fly.
+- [ ] Optional, now affordable on MPS: repeat at 128² (≈ 24 min per run on MPS), to test area dependence with learned summaries.
+- [ ] Run influence maps and baselines as in M4 (about 1 CPU-h).
+- [ ] Extend `notebooks/05_wp2_influence`, or add `05b_wp2_cnn`.
+- **Acceptance:** CNN posteriors pass coverage; results tables are saved.
+
+### M6: WP3 regime diagnosis, analytic grid (days 13–15)
+
+- [ ] `regimes.py`: the location-model generator; the exact p-values; classifiers C1 (two checks), C2 (two checks plus influence feature) and C3 (gradient boosting on labelled simulations, as an upper reference); routing remedies (prior widening τ→3τ, a contamination-model posterior, no change).
+- [ ] Test: reproduce the pilot confusion matrices (balanced accuracy 0.70 and 0.87 ± 0.02 with seed 7).
+- [ ] `scripts/run_wp3.py`: severity grid ε ∈ {0.01, 0.02, 0.05, 0.1, 0.2} × μ offset {2, 3, 4, 6}τ × y-shift {1, 2, 3, 5}/√n × n ∈ {25, 100, 400}, plus mixtures; 4,000 datasets per cell. About 10–20 s of CPU, so it may run inline.
+- [ ] `notebooks/06_wp3_location_model`: confusion matrices across the grid, a detectability map, routing against always-on remedies.
+- **DP3 (end of week 3).** Ask the user. If C2's balanced accuracy is below 0.8 in the detectable cells, WP3 becomes a characterization note recommending the best always-on remedy.
+
+---
+
+## Week 4
+
+### M7: WP3 on field testbeds, and held-out evaluation (days 16–18)
+
+- [ ] Apply C1, C2 and routing to the field testbeds using the field summaries and the M4/M5 influence maps.
+- [ ] Always-on baselines: domain alignment of summaries (an MMD penalty between simulated and observed summary batches, written in torch), prior widening, and oracle routing. A robust-NPE baseline is optional, only if time allows.
+- [ ] **Uses held-out:** load `configs/heldout.yaml` for the first time and re-run the H1, H2 and H3 evaluations on it, unchanged.
+- [ ] `notebooks/07_wp3_fields_and_heldout`.
+
+### M8: Decisions and write-up (days 19–20)
+
+- [ ] `scripts/make_summary.py` collects the pass/fail tables into `results/summary/*.csv` (these are committed).
+- [ ] `notebooks/08_decisions`: one table per hypothesis (statistic, interval, threshold, verdict), what failed and why, and the recommended next step. Label each claim SOURCED, INFERRED or SPECULATIVE.
+- [ ] Three short technical notes (Markdown, about 2 pages each) in `reports/`, one per work package, with figures exported from the notebooks.
+
+---
+
+## Total compute (your machine, re-scaled from the M0 benchmark)
+
+| Item | Linux 4-vCPU plan | Apple M5 |
+|---|---|---|
+| NPE training, each | ≈ 8 min | ≈ 5.4 min |
+| M3: 24 summary-NPE trainings | ≈ 3.2 h | ≈ 2.2 h |
+| CNN training, each (2.5×10⁶ passes) | ≈ 49 min | ≈ 93 min CPU, or ≈ 5.6 min MPS |
+| M5: 3 CNN seeds | ≈ 2.5 h | ≈ 4.6 h CPU, or ≈ 0.3 h MPS |
+| M4 influence maps | ≈ 2 h | ≈ 1.3 h |
+| M5 influence maps | ≈ 1 h | ≈ 0.7 h |
+| Everything, including slack | ≈ 16 h | ≈ 18 h CPU-only, or ≈ 7 h with the CNN on MPS |
+
+**Local plan:** ≈ 7 h of compute in total, with the CNN on MPS. Long runs (M3, M4, M5) are launched as background scripts, for example overnight, with logs in each run directory.
+
+**Optional lab workstation** (see CLAUDE.md §8; not used in this phase, kept for reference). These figures are SPECULATIVE until `scripts/bench.py` runs there. They assume about 8 parallel jobs × 4 threads, each running near the speed of the 4-vCPU baseline:
+- M3 trainings: ≈ 25–30 min instead of ≈ 2.2 h.
+- M4 + M5 influence maps: ≈ 15–20 min.
+- The WP1 grid: minutes.
+- CNN training: no faster than MPS on the Mac, so keep it on the Mac.
+
+It is not needed for the one-month plan, but it makes seed and held-out sweeps cheap and enables the 128²/256² area tests.
+
+Not re-scaled: field simulation, summaries and the WP3 grid (numpy work that M0 did not benchmark). Measure them during M2 and update this table. Memory stays under 4 GB, and storage under 5 GB.
+
+## Risks to watch during development
+
+- **NPE miscalibration.** Use ensembles and more training; on Gaussian testbeds, fall back to the exact likelihood.
+- **Finite-difference noise in J.** Use common random numbers, and check the step size h by halving it.
+- **Hartlap or covariance noise in γ².** Use at least 10× more simulations than the dimension d.
+- **Scooping of the amortized influence-map idea.** Emphasize the K ≤ 5 budget, the scale decomposition and the links to WP1 and WP3.

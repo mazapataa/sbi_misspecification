@@ -1,0 +1,19 @@
+# Verified together on Linux x86-64 (CPU), Python 3.13.18, 21-22 Dec 2026.
+# Not yet verified on macOS / Apple silicon or CUDA.
+numpy==2.5.5
+scipy==1.18.1
+pandas==3.0.5
+torch==2.16.0
+sbi==0.28.1
+zuko==1.6.0
+pqm==0.6.3
+scikit-learn==1.10.0
+matplotlib==3.11.2
+pyyaml==6.0.5
+pyarrow==27.0.0
+pytest==9.2.0
+jupyterlab==4.7.0
+ipykernel==7.4.0
+jupytext==1.19.8
+papermill==2.7.0
+nbconvert==7.18.0

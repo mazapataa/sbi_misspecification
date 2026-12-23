@@ -1,0 +1,162 @@
+# CLAUDE.md: detectable and absorbed misspecification in amortized SBI (toy-model phase)
+
+This file gives Claude Code the context and rules for this repository. Read it fully at the start of every session, then read `PLAN.md` and continue from the first milestone that is not yet checked off.
+
+## 1. What this project is
+
+This is a one-month methods project on **simulation-based inference (SBI) under simulator misspecification**, using cheap toy models that mimic the data structure of cosmological observables: pixelized fields, power spectra, higher-order statistics, catalogs and multi-channel (tomographic) data. Realistic physical simulations are **out of scope**. The full proposal is in `reference/proposal.md`. When this file and the proposal disagree, this file wins.
+
+The core idea: to first order, a simulator discrepancy Δ (in summary space) splits into
+
+- an **absorbed** part along the model tangent space. It biases the parameters while the fit stays acceptable, so the data cannot detect it.
+- a **detectable** part orthogonal to the tangent space. It raises goodness-of-fit statistics but barely moves the parameters.
+
+The project has three work packages:
+
+- **WP1 (geometry, H1).** How detectable are realistic-looking discrepancies? This is measured by γ² = λ/b².
+- **WP2 (budgeted influence, H2).** Can amortized influence maps predict the bias of the absorbed part from only K ≤ 5 paired runs of an alternative simulator, better than the information-matched baselines?
+- **WP3 (diagnosis, H3).** Can a prior-predictive check, a posterior-predictive check and the influence-projected bias together classify regimes (well specified, prior-misspecified, absorbed, detectable-but-harmless), and does routing each regime to its remedy beat always-on remedies?
+
+## 2. Notation and key formulas (implement exactly these)
+
+- Data: x ∈ R^{N×N×C}. Simulators P_θ^{(j)}, j = 0..J, where j = 0 is the training simulator. The observation is drawn from P*, emulated by a held-out simulator. Parameters θ ∈ R^p, prior π. Summary s = T(x) ∈ R^d. Amortized posterior q_φ(θ | s), trained on simulator 0.
+- Standardized bias for parameter k: b_k = (E_{x~P*}[E_q(θ_k | T(x))] − θ0_k) / σ_k, where σ_k is the posterior standard deviation.
+- Mean model μ(θ) = E_{P_θ^{(0)}}[s]; covariance C; tangent J = ∂μ/∂θ; discrepancy Δ = E_{P*}[s] − μ(θ0).
+- Projector Π = (Jᵀ C⁻¹ J)⁻¹ Jᵀ C⁻¹. Absorbed shift ≈ ΠΔ. Detectable residual Δ⊥ = (I − JΠ)Δ.
+- Goodness-of-fit noncentrality λ = n · Δ⊥ᵀ C⁻¹ Δ⊥, where n is the number of independent modes or patches.
+- Detectability ratio γ² = λ / b², which does not depend on area for Gaussian summaries. A detection rule protects a tolerance b_tol at power β only if γ² ≥ λ_β / b_tol². With 18 dof, α = 0.05, β = 0.5 and b_tol = 0.3, this means γ² ≥ 130.
+- Influence map I = ∂E_q[θ | s] / ∂s. Template prediction b̂_j = I · Δ_j.
+  - **Never use the fit residual as a bias estimate.** It is orthogonal to J at the fit to first order. Exactly, I·r = b_lin − (θ† − θ0) (see §3), so it measures the template's second-order error, not the bias. It may be used as a first-order-validity diagnostic (PLAN M4).
+  - Estimator (a): the posterior covariance Cov_q(θ, C^{-1/2} s(θ)) from forward simulations at posterior samples. This is exact for a Gaussian likelihood (Yantovski-Barth et al. 2026, Sec. 2).
+  - Estimator (b): a finite-difference Jacobian of the posterior mean.
+- **Gaussian random field testbed.** Periodic 2-D field, P(k; θ) = A (k/k0)^(−n), θ = (ln A, n), θ0 = (0, 2).
+  - Half-plane Fourier modes satisfy |δ_k|² ~ P(k) · Exp(1), so the binned P̂_b ~ P_b · Gamma(N_b, 1/N_b) exactly, with N_b = (k_hi² − k_lo²) L² / (8π).
+  - Pseudo-true value θ† = argmin Σ_b N_b [ln P_θ,b + P*_b / P_θ,b].
+  - Fisher matrix F = Σ_b N_b g_b g_bᵀ, with g = (1, −ln k).
+  - First-order bias b_lin = F⁻¹ Σ_b N_b g_b ln(P*_b / P_θ0,b).
+- Lognormal field: exponentiate a Gaussian field with shifted mean so that it has unit mean. Catalog: Poisson sampling of the lognormal intensity.
+- WP3 location model: x_i ~ N(μ, 1) and y_i ~ N(0, 1) for i = 1..n, with μ ~ N(0, τ²).
+  - Prior check: Q = x̄²/(τ² + 1/n) + n ȳ² ~ χ²₂.
+  - Model check: (n − 1) s_x² ~ χ²_{n−1}.
+  - Regimes: A1 (well specified); D1 (5% contamination at +5); D2 (μ = ±4τ); D3 (ȳ shifted by 3/√n).
+
+## 3. Pilot facts already established (do not re-derive; reproduce in tests)
+
+All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
+
+- For five baryon-like suppression profiles, γ² = 0.02–0.97, against roughly 130 needed. A goodness-of-fit scale-cut rule leaves bias above 0.3σ in 82–90% of realizations at L = 250…2000. With no discrepancy (A1), the per-test rejection rate is 0.04–0.065.
+- For γ² of S1: 0.0285 at L = 250 and 0.0268 at L = 2000, so it does not depend on area.
+- At L = 1000 for S1: the exact bias is (−23.3σ, 15.2σ); the template estimate b_lin is (−23.3σ, 15.2σ); propagating the residual gives (−0.013σ, −0.011σ).
+- **Residual identity (exact, every profile).** With r = ln P* − ln P_θ†, the residual-propagated bias is b_res ≡ F⁻¹Σ N_b g_b r_b = b_lin − (θ† − θ0). This holds to machine precision (≤ 2×10⁻¹³σ) for all seven profiles at L = 250, 1000 and 2000. It follows by substituting r = δ − g·(θ† − θ0).
+  - So b_res is minus the second-order (nonlinearity) error of the template estimate. It is ≈ 0 only where first order is accurate.
+  - S4 is the counter-example. b_res = (−0.21σ, −0.20σ) at L = 250 and (−0.90σ, −0.83σ) at L = 1000, which is about 1.5% of the exact 57σ. It grows as √area.
+  - "Residual ≈ 0" is therefore a statement about first-order accuracy, not a universal fact. Test the identity, not "≈ 0".
+- A1 (no discrepancy) gives b = 0 and λ = 0, so γ² = 0/0 is undefined. The pilot printed noise there (1.25, 4.86, 0, 0). Code must return NaN for γ² whenever |b| < 1e-12, and tests must assert b = 0 and λ = 0 for A1, never a value of γ².
+- Two-check classifier with the model check on x only: balanced accuracy 0.70, with D3 labelled as D2 74% of the time. With the y channel added: 0.87.
+- **Smoke test (M0, Apple M5).** NPE posterior mean (0.50, −0.49); s.d. 0.261 against an analytic ≈ 0.30, under-dispersed because of the 30-epoch cap. This is not a calibration result; M3 must check coverage.
+
+## 4. How the repository works: notebooks first, heavy work in scripts
+
+- **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
+- **Rule for what goes in a script.** If a cell would take more than about 2 minutes, it becomes a script in `scripts/` with a YAML config in `configs/`. The script writes to `results/<experiment>/<run_id>/`, and the notebook calls `msbi.io.load_run(...)`.
+- **All logic lives in `src/msbi/`.** Notebooks and scripts import from it, and neither defines core functions. Keep notebooks thin and readable.
+- **Notebook format.** Notebooks are paired with jupytext (`.ipynb` plus `py:percent`). Edit the `.py` file, then run `jupytext --sync`. Execute headlessly with `papermill notebooks/X.ipynb /tmp/X.out.ipynb -k msbi` to check that a notebook runs.
+- **Run directory contents.** Every run directory contains:
+  - `config.yaml` (the resolved config)
+  - `meta.json` (git commit, timestamp, seed, package versions, wall time, machine info)
+  - `results.parquet` (tables) and/or `arrays.npz`
+  - `model.pt` for trained networks
+  - `run_id` = `<experiment>-<short config hash>-s<seed>`
+  
+  A script skips a run whose `meta.json` exists, unless `--force` is given.
+- **Seeds.** Use `numpy.random.default_rng(seed)` everywhere, and `torch.manual_seed(seed)` for nets. Never use global numpy random state.
+- **Precision.** Use float64 for analytic and geometry code, and float32 for network training.
+- **Device.** Default to CPU everywhere, with an optional `--device` flag (`cpu`/`mps`/`cuda`).
+  - Use **MPS for the CNN stage only (M5)**, and only after the MPS-versus-CPU calibration check in PLAN M5 passes.
+  - Flow training on summaries stays on CPU.
+  - Record the device in `meta.json`.
+
+## 5. Rules for Claude in this repository
+
+1. **Label claims.** In notebook markdown and reports, label each substantive statement SOURCED (paper and section or equation), INFERRED (show the reasoning or the computation) or SPECULATIVE.
+2. **Cite only references in `READING_LIST.md`, or the proposal's reference list, each with its identifier.** Do not cite anything you cannot identify precisely. Mark anything unverified.
+3. **Tests before experiments.** Every module gets pytest tests, starting with the analytic checks in Section 3. Run `pytest -q` before committing. After a failure, re-run only the failing tests while fixing them.
+4. **Stop at decision points.** PLAN.md lists decision points (DP1–DP3). When you reach one, summarize the evidence against the stated threshold and **ask the user** before continuing down either branch.
+5. **Thresholds are fixed in `configs/thresholds.yaml`.** Do not change a threshold after seeing results. If one seems wrong, say so and ask.
+6. **The held-out discrepancy family is sealed.** Its parameters live in `configs/heldout.yaml` (k-space) and `configs/heldout_pixel.yaml` (pixel-space specification), with SHA-256 in `configs/heldout.sha256`. Tests may hash these files but must not parse them. Do not load it in development code. It is used only at evaluation milestones marked "uses held-out".
+7. **Be honest about compute.** Before launching any script, estimate its runtime from `results/bench/` and tell the user. Long runs go in the background with logs in `results/<exp>/<run_id>/log.txt`.
+8. **When the user is missing material** (hardware details, a tolerance, a choice), ask instead of guessing.
+9. **Commits.** Make small commits with clear messages. Do not commit `results/` (it is gitignored), apart from small summary CSVs in `results/summary/`.
+
+## 6. Repository layout (create it in Milestone 0)
+
+```
+misspec-sbi-toy/
+  CLAUDE.md  PLAN.md  READING_LIST.md  README.md  pyproject.toml  requirements.txt
+  configs/      thresholds.yaml  heldout.yaml  heldout_pixel.yaml  heldout.sha256  testbed_*.yaml  wp1_*.yaml  wp2_*.yaml  wp3_*.yaml
+  src/msbi/
+    __init__.py
+    spectra.py      # P(k) models, binning, exact gamma likelihood, Whittle fit, Fisher, b_lin
+    fields.py       # Gaussian, lognormal, Poisson catalog, multi-channel fields (numpy FFT)
+    discrepancy.py  # discrepancy families as k-space or pixel-space operators; registry
+    summaries.py    # power spectrum, peak counts, multiscale wavelet l1, Minkowski (optional)
+    nets.py         # CNN compressor; summary MLP
+    npe.py          # sbi wrappers: train, sample, posterior mean/sd, SBC/TARP coverage
+    geometry.py     # J by finite differences, C by simulation, Pi, Delta_perp, lambda, gamma^2
+    influence.py    # covariance estimator, finite-difference Jacobian, template propagation
+    checks.py       # prior-predictive, posterior-predictive, GoF chi^2, Mahalanobis, PQMass wrapper
+    regimes.py      # WP3 location model, classifiers, routing policies
+    io.py           # save_run / load_run / list_runs, config hashing, meta
+    plotting.py     # consistent figure style
+  scripts/   bench.py  simulate_bank.py  train_npe.py  run_wp1.py  run_wp2.py  run_wp3.py  make_summary.py
+  notebooks/ 00_overview … 08_decisions   (paired .ipynb + .py)
+  tests/     test_spectra.py  test_fields.py  test_geometry.py  test_influence.py  test_npe_smoke.py  test_regimes.py
+  reference/ proposal.md  toy_checks_rq1_rq2_rq3.py  smoke_test_sbi.py  bench_cnn.py
+  results/   (gitignored)
+```
+
+## 7. Environment
+
+Python 3.13. Pins in `requirements.txt`. All of these were installed together and passed a smoke test on Linux x86-64, CPU only, on 21–22 Dec 2026:
+
+- numpy 2.5.5, scipy 1.18.1, pandas 3.0.5
+- torch 2.16.0, sbi 0.28.1, zuko 1.6.0, nflows 0.14, pqm 0.6.3
+- scikit-learn 1.10.0, matplotlib 3.11.2
+- jupyterlab 4.7.0, ipykernel 7.4.0, jupytext 1.19.8, papermill 2.7.0, nbconvert 7.18.0
+- pyyaml 6.0.5, pyarrow 27.0.0, pytest 9.2.0
+
+**User's machine (M0, 22 Dec 2026).** Apple M5, 10 cores, 16 GB RAM, **Python 3.14.6**, torch 2.16.0. All imports, the reference scripts and papermill work.
+- The Linux verification above used Python 3.13. Treat 3.14 as working, but do not add packages that cap Python below 3.14; for example, bayesflow 2.1.1 requires < 3.14.
+- CUDA is not verified.
+- MPS was verified only for CNN training steps on synthetic data.
+
+**Measured throughput** (`results/bench/bench.json`):
+
+| Quantity | Value |
+|---|---|
+| NPE sample-passes/s, CPU | ≈ 31,000. Derived as 5,000 sims × 30 epochs ÷ 4.8 s, including 2,000 posterior samples; this is the same definition as the 21,000/s Linux baseline. |
+| CNN maps/s at 64², CPU | 449 (run-to-run noise ≈ 5%) |
+| CNN maps/s at 128², CPU | 134 |
+| CNN maps/s at 64², MPS | 7,447 |
+| CNN maps/s at 128², MPS | 1,759 |
+
+CNN training on this machine's CPU is slower than on the Linux container (449 against 850 maps/s). Check `torch.get_num_threads()` once; do not tune it further, because MPS solves the problem.
+
+## 8. Optional second machine: shared lab workstation (assessed 23 Dec 2026, NOT USED in the toy-model phase)
+
+Decision of 23 Dec 2026: all toy-model work runs locally on the Mac (CPU, plus MPS for the CNN stage). Keep this section for a later, realistic-simulation phase only. Do not add `--n-jobs` plumbing beyond what local runs need.
+
+**Hardware (from an inventory file).** Intel Xeon w7-3565X (32 cores, 64 threads, one socket, one NUMA node), 128 GB RAM, about 490 GB free disk, idle at the time (load 0.05).
+- No GPU appears in the inventory; check with `nvidia-smi`.
+- No working SLURM: there is no `slurm.conf` and `SLURM_CONF` is unset. Treat it as a shared workstation, not a cluster.
+
+**Use it only from the user's own account.** Never use another person's login or password, even if one appears in a file.
+
+**Rules if it is used:**
+- Build a separate environment (conda or uv) with Python 3.13 and `requirements.txt`. Never modify existing environments: the `booster-mcmc` environment is Python 3.11 / numpy 1.26, which is incompatible with these pins.
+- Run batches under `tmux` with `nice -n 10`, and cap threads per job (`OMP_NUM_THREADS`, `MKL_NUM_THREADS`, `torch.set_num_threads`). Run several jobs in parallel rather than one job on 64 threads: small MLP flows do not scale across many cores.
+- Leave at least 8 cores free for other users.
+- Scripts accept `--n-jobs` and `--threads-per-job`. Results are synced back with `rsync` into `results/`. Every `meta.json` records the host.
+- Before any batch: run `scripts/bench.py` there, then re-scale PLAN's compute table.
+
+**Best use.** Wide, embarrassingly parallel sweeps: the M2 WP1 grid, M3 seeds, M4 influence cases, M7 held-out evaluation, and the optional 128²/256² extensions. The Mac with MPS remains the better place for CNN training.

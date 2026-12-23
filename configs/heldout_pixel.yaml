@@ -1,0 +1,25 @@
+# SEALED written specification of the pixel-space held-out families (sealed 2026-12-23). No code.
+# Do NOT load in development code (CLAUDE.md rule 6). To be implemented exactly as written in M2
+# (src/msbi/discrepancy.py) and evaluated only at M7. SHA-256 is in configs/heldout.sha256.
+# Prior shifts are not a held-out family: they belong to WP3's D2 regime.
+
+families:
+  pixel_window:
+    operation: gaussian_smoothing
+    sigma_pixels: 0.75
+
+  sparse_artifacts:
+    fraction_of_pixels: 0.005
+    value_field_std: 5.0        # affected pixels are set to +5 field standard deviations
+    seed: 20261223
+
+# Claude's readings of details the user's specification left open. They add no new numbers beyond
+# the seed above (a date, not tuned); flagged for the user to confirm before M2 implements them.
+interpretation:
+  pixel_window:
+    - boundary: periodic (the fields are periodic); applied to the whole field before any summary
+    - implementation: multiplication by exp(-sigma_pixels^2 * |k_pix|^2 / 2) in Fourier space, k_pix in rad/pixel
+  sparse_artifacts:
+    - n_pixels: round(fraction_of_pixels * N^2), distinct positions drawn uniformly without replacement
+    - positions: drawn independently for each map from numpy.random.default_rng([seed, N, map_index])
+    - set_to: the pixel value is replaced (not added to) by +5 * std of that map's pixels before the replacement (ddof = 0)

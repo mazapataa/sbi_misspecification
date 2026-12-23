@@ -1,0 +1,11 @@
+# Fixed thresholds (CLAUDE.md rule 5): do not change after seeing results.
+b_tol: 0.3
+gamma2_req:
+  beta_0.5: 130
+  beta_0.9: 280
+h2_relative_error:
+  pass_max: 0.25
+  fail_min: 0.5
+h3_balanced_accuracy_min: 0.8
+class_recall_chance: 0.25
+coverage_tolerance: 0.03
