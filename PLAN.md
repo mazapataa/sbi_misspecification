@@ -40,16 +40,18 @@ Status: M0 complete 23 Dec 2026. The held-out files (`heldout.yaml`, `heldout_pi
 
 ### M1: Analytic Gaussian-field testbed (days 1–2)
 
-- [ ] `spectra.py`: log-spaced bins, N_b, the binned gamma sampler, the Whittle fit (vectorized Newton, as in `reference/toy_checks_rq1_rq2_rq3.py`), Fisher matrix, b_lin, θ†, λ
-- [ ] `discrepancy.py`: S1–S5, D1 (pure tilt), D3 (orthogonal by construction at a given k_max), A1. Each is a function of k, kept in a registry keyed by name.
-- [ ] `fields.py`: the 2-D Gaussian field by FFT, matching spectra.py. Test: the mean binned P̂ over 2,000 maps agrees with P within 3 standard errors per bin.
-- [ ] `geometry.py`: Π, Δ⊥, γ² (analytic version)
-- [ ] Tests that reproduce CLAUDE.md §3:
+Status (23 Dec 2026): code, notebook 01 (≈ 3 s) and all tests done, with **one criterion missed**: the S5 template error is 1.02% at L = 1000 and 1.03% at L = 2000 (0.99% at L = 250), against the ≤ 1% criterion. It is kept as a strict xfail pending a decision; the S4 criterion (≤ 3%) passes at 2.0–2.1%.
+
+- [x] `spectra.py`: log-spaced bins, N_b, the binned gamma sampler, the Whittle fit (vectorized Newton, as in `reference/toy_checks_rq1_rq2_rq3.py`), Fisher matrix, b_lin, θ†, λ
+- [x] `discrepancy.py`: S1–S5, D1 (pure tilt), D3 (orthogonal by construction at a given k_max), A1. Each is a function of k, kept in a registry keyed by name.
+- [x] `fields.py`: the 2-D Gaussian field by FFT, matching spectra.py. Test: the mean binned P̂ over 2,000 maps agrees with P within 3 standard errors per bin.
+- [x] `geometry.py`: Π, Δ⊥, γ² (analytic version)
+- [ ] Tests that reproduce CLAUDE.md §3 (all pass except the S5 ≤ 1% item, see status above):
   - S1's γ² = 0.0285 ± 0.002 at L = 250;
   - ‖b_lin − (θ† − θ0)‖ / ‖θ† − θ0‖ (both in σ units) is ≤ 1% for S1, S2, S3 and S5, and ≤ 3% for S4. For S4 the ln A component alone is off by 22% (3.16σ against 4.06σ), so also report the error per component;
   - **for every profile and area, b_res equals b_lin − (θ† − θ0) to within 1e-10σ** (the exact identity), with no blanket "residual ≈ 0" assertion;
   - for A1, b = 0 and λ = 0 to 1e-12, and γ² returns NaN.
-- [ ] `notebooks/01_testbeds`: show fields, spectra, the discrepancy profiles and the gamma likelihood check. Light computation only.
+- [x] `notebooks/01_testbeds`: show fields, spectra, the discrepancy profiles and the gamma likelihood check. Light computation only.
 - **Acceptance:** tests pass; notebook 01 runs in under 2 minutes.
 
 ### M2: WP1 analytic and simulated geometry (days 3–5)
