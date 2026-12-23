@@ -110,7 +110,9 @@ misspec-sbi-toy/
     summaries.py    # power spectrum, peak counts, multiscale wavelet l1, Minkowski (optional)
     nets.py         # CNN compressor; summary MLP
     npe.py          # sbi wrappers: train, sample, posterior mean/sd, SBC/TARP coverage
-    geometry.py     # J by finite differences, C by simulation, Pi, Delta_perp, lambda, gamma^2
+    geometry.py     # analytic Pi, Delta_perp, lambda, gamma^2, gamma^2_M; simulated J (CRN differences), Hartlap C, bootstrap
+    simulate.py     # common-random-number simulation of summaries at many settings (WP1)
+    evidence.py     # DP1 / H1 evidence tables from the WP1 runs
     influence.py    # covariance estimator, finite-difference Jacobian, template propagation
     checks.py       # prior-predictive, posterior-predictive, GoF chi^2, Mahalanobis, PQMass wrapper
     regimes.py      # WP3 location model, classifiers, routing policies

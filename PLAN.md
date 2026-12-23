@@ -57,12 +57,14 @@ Status (23 Dec 2026): DONE. Decision A: the ≤ 1% / ≤ 3% template-error crite
 
 ### M2: WP1 analytic and simulated geometry (days 3–5)
 
-- [ ] `notebooks/02_wp1_geometry_analytic`: reproduce the pilot table (γ², oracle k_max, the GoF rule's k_max, P(bias > 0.3σ)) for 4 areas × 7 profiles, inline (about 5 s). Explain why γ² does not depend on area.
-- [ ] Lognormal fields and Poisson catalogs in `fields.py`, with tests: unit mean; variance of the lognormal against the analytic formula.
-- [ ] `summaries.py`: power spectrum, peak counts (fixed thresholds in units of the field's standard deviation), multiscale wavelet ℓ1 norm (difference of Gaussians at 4–5 scales). Test: all are deterministic for a fixed seed, and shapes are correct.
-- [ ] `geometry.py` simulated version: J by central finite differences with common random numbers (the same seeds at θ ± h), C from 2,000 simulations at θ0 with the Hartlap correction, then γ² per summary.
-- [ ] `scripts/run_wp1.py` with `configs/wp1_lognormal.yaml`: Gaussian and lognormal fields × {PS, peaks, ℓ1} × 3 areas (N = 64, 128, 256) × the development profiles. Compute: about 1.6×10⁶ maps at roughly 6×10⁵ FLOPs each, plus summaries, which is minutes to about 1 h of CPU. Store summaries only.
-- [ ] `notebooks/03_wp1_geometry_simulated`: load the results, plot γ² by summary and area against the thresholds, and state H1 pass/fail with intervals (bootstrap over simulations).
+Status (23 Dec 2026): built and run; stopped at **DP1** with the evidence table. Geometry per decisions C–F: fixed pixel size 0.4, N = 64…512, k ∈ [2k_f, 5], lattice mode counts, bins merged to ≥ 8 modes. The run (`scripts/run_wp1.py`) takes about 3 min on this machine (measured per-map cost at N = 512: 11.5 ms Gaussian, 14.0 ms lognormal, all three summaries), far below the 1.6×10⁶-map estimate below.
+
+- [x] `notebooks/02_wp1_geometry_analytic`: the pilot table (γ², γ²_M, oracle k_max, the GoF rule's k_max, P(bias > 0.3σ)) for 4 areas × 8 profiles, inline (≈ 25 s), and the A1 rejection check (decision F: N = 512 is a strict xfail, see CLAUDE.md §3). Finding: γ² is **not** area-independent at a fixed pixel size, because the lower cutoff 2k_f moves with the box; over a common k_min it is.
+- [x] Lognormal fields and Poisson catalogs in `fields.py`, with tests: unit mean; variance of the lognormal against the analytic formula. (Catalogs are tested but not part of the WP1 run, as written below.)
+- [x] `summaries.py`: power spectrum, peak counts (fixed thresholds in units of the field's standard deviation), multiscale wavelet ℓ1 norm (difference of Gaussians at 4–5 scales). Test: all are deterministic for a fixed seed, and shapes are correct.
+- [x] `geometry.py` simulated version: J by central finite differences with common random numbers (the same seeds at θ ± h), C from 2,000 simulations at θ0 with the Hartlap correction, then γ² per summary.
+- [x] `scripts/run_wp1.py` with `configs/wp1_lognormal.yaml`: Gaussian and lognormal fields × {PS, peaks, ℓ1} × 4 areas (N = 64, 128, 256, 512 at pixel size 0.4) × the development profiles. About 2.2×10⁵ maps with common random numbers (12–16 settings × 2,000 seeds per cell); stores summaries and bootstrap replicates only.
+- [x] `notebooks/03_wp1_geometry_simulated`: load the results, plot γ² by summary and area against the thresholds, and state H1 pass/fail with intervals (bootstrap over simulations).
 - **DP1 (end of week 1).** Ask the user.
   - If **every** γ² < γ²_req: drop the detection-based scale rule, and WP1 becomes the geometry/negative-result note.
   - If some summary reaches γ² ≥ 280 on lognormal fields: add M2b, testing the label-free scale-selection rule against the oracle cut, using that summary.

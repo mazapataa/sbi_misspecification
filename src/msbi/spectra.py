@@ -107,3 +107,158 @@ def residual_shift(delta, dtheta, bins, theta0=TH0):
 def noncentrality(delta, dtheta, bins):
     """Whittle goodness-of-fit noncentrality lambda = sum_b N_b (P*_b / P_theta_dagger,b - 1)^2."""
     return float(np.sum(bins.Nb * (np.exp(delta - bins.g @ dtheta) - 1) ** 2))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Grid geometry (CLAUDE.md sec. 3a): lattice mode counts instead of the continuum N_b.
+# ---------------------------------------------------------------------------------------------------------
+PIXEL = 0.4  # fixed pixel size; area is scanned through N, L = N * PIXEL
+
+
+@dataclass(frozen=True)
+class Lattice:
+    """Half-plane lattice modes of an N x N periodic grid with 2 k_f <= |k| < kmax, grouped by distinct |k|.
+
+    `ku` are the distinct |k| = k_f sqrt(n^2), `mu` the number of independent (half-plane) modes at each.
+    """
+    N: int
+    L: float
+    kmax: float
+    ku: np.ndarray
+    mu: np.ndarray
+
+    def modes(self, kmin=None):
+        """Per-mode reference geometry: a `Binning` whose entries are the distinct |k| with weight mu.
+
+        All the `spectra` functions (F, theta_dagger, b_lin, lambda) then become exact per-mode sums. `kmin`
+        optionally raises the lower cutoff above 2 k_f (to compare areas over a common k range).
+        """
+        kf = 2 * np.pi / self.L
+        lo = 2 * kf if kmin is None else kmin
+        keep = self.ku >= lo * (1 - 1e-9)
+        return Binning(self.L, np.array([lo, self.kmax]), self.ku[keep], self.mu[keep].copy())
+
+    def bins(self, nb=NB, min_modes=8):
+        """Log-spaced bins over [2 k_f, kmax], merged until each holds at least `min_modes` modes."""
+        kf = 2 * np.pi / self.L
+        e = np.geomspace(2 * kf, self.kmax, nb + 1)
+        e[0] *= 1 - 1e-9  # the lowest modes sit exactly at 2 k_f; keep them inside the first bin
+        cnt = np.bincount(np.searchsorted(e, self.ku, side="right") - 1, weights=self.mu, minlength=nb)
+        keep, acc = [0], 0.0
+        for i, c in enumerate(cnt):
+            acc += c
+            if acc >= min_modes:
+                keep.append(i + 1)
+                acc = 0.0
+        if keep[-1] != nb:  # leftover below the minimum: merge into the last bin
+            if len(keep) > 1:
+                keep[-1] = nb
+            else:
+                keep.append(nb)
+        edges = e[keep]
+        bin_of = np.searchsorted(edges, self.ku, side="right") - 1
+        return GridBins(self.N, self.L, edges, self.ku, self.mu, bin_of)
+
+
+def lattice(N, L, kmax=KMAX_ALL):
+    kf = 2 * np.pi / L
+    if kmax >= np.pi * N / L:
+        raise ValueError("kmax must lie below the Nyquist wavenumber")
+    nmax = int(kmax / kf) + 1
+    r = np.arange(-nmax, nmax + 1)
+    n2 = (r[:, None] ** 2 + r[None, :] ** 2).ravel()
+    n2 = n2[(n2 >= 4) & (kf * np.sqrt(n2) < kmax)]
+    counts = np.bincount(n2)
+    u = np.flatnonzero(counts)
+    return Lattice(N, float(L), float(kmax), kf * np.sqrt(u), counts[u] / 2.0)
+
+
+@dataclass(frozen=True)
+class GridBins:
+    """Merged bins of a `Lattice`, with the exact binned model mu_b(theta) = mean over the bin's modes of P_theta."""
+    N: int
+    L: float
+    edges: np.ndarray
+    ku: np.ndarray
+    mu: np.ndarray
+    bin_of: np.ndarray
+
+    @property
+    def B(self):
+        return len(self.edges) - 1
+
+    @property
+    def n(self):
+        return np.bincount(self.bin_of, weights=self.mu, minlength=self.B)
+
+    @property
+    def kc(self):
+        return np.exp(np.bincount(self.bin_of, weights=self.mu * np.log(self.ku), minlength=self.B) / self.n)
+
+    @property
+    def M1(self):
+        """(U, B) matrix of 1/n_b at the bin of each distinct |k|."""
+        M = np.zeros((len(self.ku), self.B))
+        M[np.arange(len(self.ku)), self.bin_of] = 1.0 / self.n[self.bin_of]
+        return M
+
+    def first(self, j):
+        keep = self.bin_of < j
+        return GridBins(self.N, self.L, self.edges[: j + 1], self.ku[keep], self.mu[keep], self.bin_of[keep])
+
+    def mean(self, P_u):
+        """Lattice mean of P over each bin: the expectation of the binned estimate."""
+        return (np.asarray(P_u) * self.mu) @ self.M1
+
+    def var(self, P_u):
+        """Variance (per map) of the binned estimate: sum_half P^2 / n_b^2."""
+        return ((np.asarray(P_u) ** 2) * self.mu) @ self.M1 / self.n
+
+    def mean_and_grad(self, theta):
+        """mu_b(theta) and d mu_b / d theta for P_theta = exp(g . theta); theta has shape (..., 2)."""
+        theta = np.asarray(theta, dtype=float)
+        g = design(self.ku)
+        P = np.exp(theta @ g.T) * self.mu
+        M1 = self.M1
+        mu = P @ M1
+        return mu, np.stack([mu, (P * g[:, 1]) @ M1], axis=-1)
+
+    def sample(self, Pstar_u, rng, size):
+        """Exact draws of the binned estimate: sum over modes of P*_k Exp(1) / n_b, shape (size, B)."""
+        gam = rng.gamma(self.mu, size=(size, len(self.mu)))
+        return (gam * np.asarray(Pstar_u)) @ self.M1
+
+
+def fit_binned(Phat, gb, iters=60, tol=1e-12):
+    """Whittle fit of theta to binned estimates with the exact lattice model (Fisher scoring, vectorised)."""
+    P = np.atleast_2d(Phat)
+    th = np.linalg.lstsq(design(gb.kc), np.log(P).T, rcond=None)[0].T
+    n = gb.n
+    for _ in range(iters):
+        mu, d = gb.mean_and_grad(th)
+        dl = d / mu[..., None]
+        score = np.einsum("b,rb,rbi->ri", n, 1 - P / mu, dl)
+        info = np.einsum("b,rbi,rbj->rij", n, dl, dl)
+        step = np.linalg.solve(info, score[..., None])[..., 0]
+        th = th - step
+        if np.abs(step).max() < tol:
+            break
+    return th
+
+
+def pseudo_true_binned(mustar, gb):
+    """theta_dagger for the binned summary when the estimate's expectation is `mustar` (infinite data)."""
+    return fit_binned(np.asarray(mustar)[None], gb)[0]
+
+
+def binned_info(theta, gb):
+    """Fisher information of the binned summary, sum_b n_b dln(mu_b) dln(mu_b)^T, at theta."""
+    mu, d = gb.mean_and_grad(theta)
+    dl = d / mu[:, None]
+    return (dl * gb.n[:, None]).T @ dl
+
+
+def gof_stat(Phat, theta, gb):
+    """Pearson goodness-of-fit statistic sum_b n_b (Phat_b / mu_b(theta) - 1)^2, rows of theta matched to rows of Phat."""
+    mu, _ = gb.mean_and_grad(theta)
+    return np.sum(gb.n * (np.asarray(Phat) / mu - 1) ** 2, axis=-1)

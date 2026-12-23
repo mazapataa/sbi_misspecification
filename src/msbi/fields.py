@@ -75,3 +75,87 @@ def expected_binned_power(P, grid, edges):
     W, cnt = _weights(grid, edges)
     pk = np.asarray(P(grid.kmag), dtype=float).ravel()
     return (pk @ W) / cnt, 2 * (pk**2 @ W) / cnt**2
+
+
+# ---------------------------------------------------------------------------------------------------------
+# M2: lognormal fields, Poisson catalogs, and an rfft-based generator that supports common random numbers.
+# ---------------------------------------------------------------------------------------------------------
+from functools import lru_cache
+
+import scipy.fft as sfft
+
+
+@lru_cache(maxsize=None)
+def _rlayout(N, L):
+    """|k| on the rfft2 layout (N, N//2+1) and the weights that turn rfft entries into full-plane / half-plane sums."""
+    k1 = 2 * np.pi * np.fft.fftfreq(N, d=L / N)
+    ky = 2 * np.pi * np.fft.rfftfreq(N, d=L / N)
+    kmag = np.sqrt(k1[:, None] ** 2 + ky[None, :] ** 2)
+    j = np.arange(N // 2 + 1)
+    edge = (j == 0) | (j == N // 2)
+    w_full = np.broadcast_to(np.where(edge, 1.0, 2.0), kmag.shape)  # entries with ky > 0 stand for two modes
+    w_half = np.broadcast_to(np.where(edge, 0.5, 1.0), kmag.shape)  # independent modes per entry
+    return kmag, w_full, w_half
+
+
+def white_noise_ft(rng, n, grid):
+    """rfft2 of n real white-noise maps; reuse it with different spectra for common random numbers."""
+    return sfft.rfft2(rng.standard_normal((n, grid.N, grid.N)))
+
+
+def _amp(P, grid):
+    kmag = _rlayout(grid.N, grid.L)[0]
+    Pk = np.asarray(P(np.where(kmag > 0, kmag, 1.0)), dtype=float)
+    Pk = np.where(kmag > 0, Pk, 0.0)
+    return np.sqrt(Pk * grid.N**2 / grid.L**2)
+
+
+def field_from_ft(Zk, P, grid):
+    """Real Gaussian maps with power spectrum P(|k|) from the white-noise transforms Zk, shape (n, N, N)."""
+    return sfft.irfft2(Zk * _amp(P, grid), s=(grid.N, grid.N))
+
+
+def gaussian_variance(P, grid):
+    """Pixel variance of a field with spectrum P: (1 / L^2) sum over all lattice modes k != 0 of P(k)."""
+    kmag, w_full, _ = _rlayout(grid.N, grid.L)
+    Pk = np.where(kmag > 0, np.asarray(P(np.where(kmag > 0, kmag, 1.0)), dtype=float), 0.0)
+    return float(np.sum(w_full * Pk) / grid.L**2)
+
+
+def lognormal_from_gaussian(g, sigma2):
+    """exp(g - sigma^2/2): unit-mean lognormal field (1 + overdensity) from a zero-mean Gaussian field of variance sigma^2."""
+    return np.exp(g - sigma2 / 2)
+
+
+def lognormal_field(P, grid, rng, n=1):
+    return lognormal_from_gaussian(gaussian_field(P, grid, rng, n=n), gaussian_variance(P, grid))
+
+
+def lognormal_variance(P, grid):
+    """Pixel variance of the unit-mean lognormal field: exp(sigma^2) - 1."""
+    return float(np.expm1(gaussian_variance(P, grid)))
+
+
+def poisson_catalog(x, nbar, rng):
+    """Pixelized Poisson catalog: counts ~ Poisson(nbar * x) for a unit-mean intensity x (mean count nbar per pixel)."""
+    return rng.poisson(nbar * np.asarray(x))
+
+
+@lru_cache(maxsize=8)
+def _weights_r_cached(N, L, edges_bytes):
+    edges = np.frombuffer(edges_bytes)
+    kmag, _, w_half = _rlayout(N, L)
+    k = kmag.ravel()
+    idx = np.searchsorted(edges, k, side="right") - 1
+    ok = (k > 0) & (k < edges[-1]) & (idx >= 0)
+    W = np.zeros((k.size, len(edges) - 1))
+    W[np.flatnonzero(ok), idx[ok]] = w_half.ravel()[ok]
+    return W / W.sum(0)
+
+
+def binned_power_r(xk, grid, edges):
+    """Binned power from rfft2 transforms xk (n, N, N//2+1); equals `binned_power` on the same maps."""
+    N, L = grid.N, grid.L
+    pk = (L**2 / N**4) * np.abs(xk) ** 2
+    W = _weights_r_cached(N, float(L), np.ascontiguousarray(edges, dtype=float).tobytes())
+    return pk.reshape(len(xk), -1) @ W

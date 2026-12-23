@@ -66,3 +66,81 @@ def test_k_grid():
     grid = fields.Grid(8, 2 * np.pi)
     assert grid.kf == pytest.approx(1.0) and grid.knyq == pytest.approx(4.0)
     assert grid.kmag.shape == (8, 8) and grid.kmag[0, 0] == 0
+
+
+# ---- M2: lognormal fields, Poisson catalogs, the rfft generator used for common random numbers ----
+from msbi import discrepancy  # noqa: E402
+
+
+def P_small(k):  # a weak field (sigma_g^2 ~ 0.1) so that the lognormal moments have usable sample errors
+    return 0.05 * np.divide(1.0, k**2, out=np.zeros_like(k), where=k > 0)
+
+
+def test_lognormal_has_unit_mean():
+    grid = fields.Grid(64, 25.6)
+    x = fields.lognormal_field(P_small, grid, np.random.default_rng(0), n=400)
+    per_map = x.mean(axis=(1, 2))
+    z = (per_map.mean() - 1.0) / (per_map.std(ddof=1) / np.sqrt(len(per_map)))
+    assert abs(z) < 4 and (x > 0).all()
+
+
+def test_lognormal_variance_matches_analytic_formula():
+    grid = fields.Grid(64, 25.6)
+    x = fields.lognormal_field(P_small, grid, np.random.default_rng(1), n=400)
+    s2 = fields.gaussian_variance(P_small, grid)
+    per_map = x.var(axis=(1, 2))  # pixel variance of each map; maps are independent
+    z = (per_map.mean() - (np.exp(s2) - 1)) / (per_map.std(ddof=1) / np.sqrt(len(per_map)))
+    assert abs(z) < 4
+    assert fields.lognormal_variance(P_small, grid) == pytest.approx(np.exp(s2) - 1)
+
+
+def test_gaussian_variance_matches_samples():
+    grid = fields.Grid(64, 25.6)
+    g = fields.gaussian_field(P_small, grid, np.random.default_rng(2), n=400)
+    per_map = g.var(axis=(1, 2))
+    z = (per_map.mean() - fields.gaussian_variance(P_small, grid)) / (per_map.std(ddof=1) / np.sqrt(400))
+    assert abs(z) < 4
+
+
+def test_poisson_catalog_mean_and_variance():
+    grid = fields.Grid(64, 25.6)
+    x = fields.lognormal_field(P_small, grid, np.random.default_rng(3), n=300)
+    nbar = 3.0
+    c = fields.poisson_catalog(x, nbar, np.random.default_rng(4))
+    assert c.dtype.kind == "i" and c.shape == x.shape
+    # mean: nbar; variance: nbar + nbar^2 Var(x) (shot noise plus clustering)
+    m = c.mean(axis=(1, 2))
+    assert abs((m.mean() - nbar) / (m.std(ddof=1) / np.sqrt(len(m)))) < 4
+    v = c.var(axis=(1, 2))
+    target = nbar + nbar**2 * fields.lognormal_variance(P_small, grid)
+    assert abs((v.mean() - target) / (v.std(ddof=1) / np.sqrt(len(v)))) < 4
+
+
+def test_rfft_generator_matches_lattice_expectation():
+    grid, edges = setup()
+    rng = np.random.default_rng(0)
+    xk = fields.white_noise_ft(rng, NMAPS, grid)
+    maps = fields.field_from_ft(xk, P_theta0, grid)
+    assert maps.shape == (NMAPS, N, N)
+    Phat = fields.binned_power_r(np.fft.rfft2(maps), grid, edges)
+    mean, var = fields.expected_binned_power(P_theta0, grid, edges)
+    z = (Phat.mean(0) - mean) / np.sqrt(var / NMAPS)
+    print("rfft z-scores:", np.round(z, 2))
+    assert np.abs(z).max() < 3.0 and np.mean(z**2) < 2.0
+    # same estimator on the same maps through the full-FFT code path
+    np.testing.assert_allclose(Phat, fields.binned_power(maps, grid, edges), rtol=1e-9)
+
+
+def test_common_random_numbers_correlate_neighbouring_spectra():
+    grid = fields.Grid(64, 25.6)
+    xk = fields.white_noise_ft(np.random.default_rng(5), 4, grid)
+    a = fields.field_from_ft(xk, lambda k: np.where(k > 0, k**-2.0, 0), grid)
+    b = fields.field_from_ft(xk, lambda k: np.where(k > 0, 1.02 * k**-2.0, 0), grid)
+    np.testing.assert_allclose(b, a * np.sqrt(1.02), rtol=1e-9, atol=1e-12)
+
+
+def test_field_from_ft_is_deterministic():
+    grid = fields.Grid(32, 12.8)
+    a = fields.white_noise_ft(np.random.default_rng(9), 2, grid)
+    b = fields.white_noise_ft(np.random.default_rng(9), 2, grid)
+    np.testing.assert_array_equal(a, b)
