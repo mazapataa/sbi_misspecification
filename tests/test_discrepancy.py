@@ -6,7 +6,7 @@ from test_spectra import PILOT_NAME
 
 
 def test_registry_has_development_profiles():
-    for name in ["S1", "S2", "S3", "S4", "S5", "D1", "D3", "A1"]:
+    for name in ["S1", "S2", "S3", "S4", "S5", "T1", "O1", "A1"]:
         assert name in discrepancy.REGISTRY
 
 
@@ -30,13 +30,13 @@ def test_amplitude_multiplier_scales_base_amplitude():
     S2 = discrepancy.S2
     np.testing.assert_allclose(discrepancy.get("S1", 2.0)(k), np.log(1 - 0.20 * S2(k, 1)))
     np.testing.assert_allclose(discrepancy.get("S5", 0.5)(k), np.log(1 + 0.025 * np.exp(-0.5 * (np.log(k) / 0.3) ** 2)))
-    np.testing.assert_allclose(discrepancy.get("D1", 1.5)(k), -0.03 * np.log(k))
+    np.testing.assert_allclose(discrepancy.get("T1", 1.5)(k), -0.03 * np.log(k))
     np.testing.assert_array_equal(discrepancy.get("A1", 2.0)(k), 0 * k)
 
 
 @pytest.mark.parametrize("L,kmax", [(250, 1.0), (1000, 5.0), (1000, 0.5)])
-def test_d3_orthogonal_to_model_up_to_kmax(L, kmax):
-    prof = discrepancy.make_d3(L, kmax)
+def test_o1_orthogonal_to_model_up_to_kmax(L, kmax):
+    prof = discrepancy.make_o1(L, kmax)
     b = spectra.make_bins(L)
     sel = b.kc <= kmax
     bj = b.first(int(sel.sum()))
@@ -48,3 +48,9 @@ def test_d3_orthogonal_to_model_up_to_kmax(L, kmax):
 def test_get_unknown_raises():
     with pytest.raises(KeyError):
         discrepancy.get("nope")
+
+
+def test_wp3_regime_names_are_reserved():
+    # decision E: D1, D2, D3 belong to the WP3 regimes, so no M1/M2 profile may use them
+    assert not {"D1", "D2", "D3"} & set(discrepancy.REGISTRY)
+    assert {"T1", "O1"} <= set(discrepancy.REGISTRY)

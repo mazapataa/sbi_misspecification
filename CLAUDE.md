@@ -25,6 +25,7 @@ The project has three work packages:
 - Projector Π = (Jᵀ C⁻¹ J)⁻¹ Jᵀ C⁻¹. Absorbed shift ≈ ΠΔ. Detectable residual Δ⊥ = (I − JΠ)Δ.
 - Goodness-of-fit noncentrality λ = n · Δ⊥ᵀ C⁻¹ Δ⊥, where n is the number of independent modes or patches.
 - Detectability ratio γ² = λ / b², which does not depend on area for Gaussian summaries. A detection rule protects a tolerance b_tol at power β only if γ² ≥ λ_β / b_tol². With 18 dof, α = 0.05, β = 0.5 and b_tol = 0.3, this means γ² ≥ 130.
+  - **Definitions (decision D, 23 Dec 2026).** Primary: γ² = λ / max_k b_k², the pilot's definition, to which the 130/280 thresholds refer. Also report γ²_M = λ / (Δθᵀ F Δθ), the Fisher-norm, parameterization-invariant version. To first order it equals ‖δ⊥‖²/‖δ∥‖², and γ²_M ≤ γ² (Cauchy–Schwarz). Both are NaN when |b| < 1e-12.
 - Influence map I = ∂E_q[θ | s] / ∂s. Template prediction b̂_j = I · Δ_j.
   - **Never use the fit residual as a bias estimate.** It is orthogonal to J at the fit to first order. Exactly, I·r = b_lin − (θ† − θ0) (see §3), so it measures the template's second-order error, not the bias. It may be used as a first-order-validity diagnostic (PLAN M4).
   - Estimator (a): the posterior covariance Cov_q(θ, C^{-1/2} s(θ)) from forward simulations at posterior samples. This is exact for a Gaussian likelihood (Yantovski-Barth et al. 2026, Sec. 2).
@@ -44,16 +45,23 @@ The project has three work packages:
 
 All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 
-- For five baryon-like suppression profiles, γ² = 0.02–0.97, against roughly 130 needed. A goodness-of-fit scale-cut rule leaves bias above 0.3σ in 82–90% of realizations at L = 250…2000. With no discrepancy (A1), the per-test rejection rate is 0.04–0.065.
+- For five baryon-like suppression profiles, γ² = 0.02–0.97, against roughly 130 needed. A goodness-of-fit scale-cut rule leaves bias above 0.3σ in 82–90% of realizations at L = 250…2000. With no discrepancy (A1), the per-test rejection rate is 0.038–0.065. This comes from the original pilot run, not from the saved script (which does not print it). M2 tests it: the per-test rejection rate of the goodness-of-fit rule under A1 must lie within 0.05 ± 3 binomial standard errors at each area.
 - For γ² of S1: 0.0285 at L = 250 and 0.0268 at L = 2000, so it does not depend on area.
 - At L = 1000 for S1: the exact bias is (−23.3σ, 15.2σ); the template estimate b_lin is (−23.3σ, 15.2σ); propagating the residual gives (−0.013σ, −0.011σ).
-- **Residual identity (exact, every profile).** With r = ln P* − ln P_θ†, the residual-propagated bias is b_res ≡ F⁻¹Σ N_b g_b r_b = b_lin − (θ† − θ0). This holds to machine precision (≤ 2×10⁻¹³σ) for all seven profiles at L = 250, 1000 and 2000. It follows by substituting r = δ − g·(θ† − θ0).
+- **Residual identity (exact, every profile).** With r = ln P* − ln P_θ†, the residual-propagated bias is b_res ≡ F⁻¹Σ N_b g_b r_b = b_lin − (θ† − θ0). This holds to machine precision (≤ 2×10⁻¹³σ) for all seven profiles at L = 250, 1000 and 2000. It follows by substituting r = δ − g·(θ† − θ0). This is an algebraic identity, so its test is a consistency guard on the code, not evidence.
   - So b_res is minus the second-order (nonlinearity) error of the template estimate. It is ≈ 0 only where first order is accurate.
   - S4 is the counter-example. b_res = (−0.21σ, −0.20σ) at L = 250 and (−0.90σ, −0.83σ) at L = 1000, which is about 1.5% of the exact 57σ. It grows as √area.
   - "Residual ≈ 0" is therefore a statement about first-order accuracy, not a universal fact. Test the identity, not "≈ 0".
 - A1 (no discrepancy) gives b = 0 and λ = 0, so γ² = 0/0 is undefined. The pilot printed noise there (1.25, 4.86, 0, 0). Code must return NaN for γ² whenever |b| < 1e-12, and tests must assert b = 0 and λ = 0 for A1, never a value of γ².
 - Two-check classifier with the model check on x only: balanced accuracy 0.70, with D3 labelled as D2 74% of the time. With the y channel added: 0.87.
 - **Smoke test (M0, Apple M5).** NPE posterior mean (0.50, −0.49); s.d. 0.261 against an analytic ≈ 0.30, under-dispersed because of the 30-epoch cap. This is not a calibration result; M3 must check coverage.
+
+## 3a. Geometry and naming (decisions of 23 Dec 2026)
+
+- **Area at a fixed pixel size.** Pixel size Δ = 0.4, so k_Nyq = π/Δ ≈ 7.85. N ∈ {64, 128, 256, 512}, so L = NΔ = 25.6, 51.2, 102.4 and 204.8. The analysis range is k ∈ [2k_f, 5] (k_f = 2π/L) for every area, so k_max is the same at every area and lies below Nyquist.
+- **Lattice mode counts.** Wherever a grid exists, use the lattice mode counts n_b, not the continuum N_b. The analytic reference on a grid (θ†, F, b_lin, λ) is a per-mode sum over the half-plane lattice modes. Binned summaries are only for the estimators. Merge bins with fewer than 8 modes.
+- **Pilot geometry.** The continuum geometry (L = 250–2000, 20 log-spaced bins, continuum N_b, k up to 5) stays only to reproduce the pilot.
+- **Naming.** The M1/M2 profiles are S1–S5, T1 (pure tilt), O1 (orthogonal to the model at a given k_max) and A1 (none). D1, D2 and D3 are reserved for the WP3 regimes.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
@@ -82,7 +90,7 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 2. **Cite only references in `READING_LIST.md`, or the proposal's reference list, each with its identifier.** Do not cite anything you cannot identify precisely. Mark anything unverified.
 3. **Tests before experiments.** Every module gets pytest tests, starting with the analytic checks in Section 3. Run `pytest -q` before committing. After a failure, re-run only the failing tests while fixing them.
 4. **Stop at decision points.** PLAN.md lists decision points (DP1–DP3). When you reach one, summarize the evidence against the stated threshold and **ask the user** before continuing down either branch.
-5. **Thresholds are fixed in `configs/thresholds.yaml`.** Do not change a threshold after seeing results. If one seems wrong, say so and ask.
+5. **Thresholds are fixed in `configs/thresholds.yaml`.** Do not change a threshold after seeing results. If one seems wrong, say so and ask. Implementation-test tolerances in tests/ are not hypothesis thresholds. Pin them to analytic or pilot regression values, with the source in a comment.
 6. **The held-out discrepancy family is sealed.** Its parameters live in `configs/heldout.yaml` (k-space) and `configs/heldout_pixel.yaml` (pixel-space specification), with SHA-256 in `configs/heldout.sha256`. Tests may hash these files but must not parse them. Do not load it in development code. It is used only at evaluation milestones marked "uses held-out".
 7. **Be honest about compute.** Before launching any script, estimate its runtime from `results/bench/` and tell the user. Long runs go in the background with logs in `results/<exp>/<run_id>/log.txt`.
 8. **When the user is missing material** (hardware details, a tolerance, a choice), ask instead of guessing.
@@ -134,7 +142,7 @@ Python 3.13. Pins in `requirements.txt`. All of these were installed together an
 
 | Quantity | Value |
 |---|---|
-| NPE sample-passes/s, CPU | ≈ 31,000. Derived as 5,000 sims × 30 epochs ÷ 4.8 s, including 2,000 posterior samples; this is the same definition as the 21,000/s Linux baseline. |
+| NPE sample-passes/s, CPU | ≈ 31,000. Derived as 5,000 sims × 30 epochs ÷ 4.8 s, including 2,000 posterior samples; confirmed to be the same definition as the 21,000/s Linux baseline: that figure came from the same `smoke_test_sbi.py`, whose timer runs from NPE construction through training and 2,000 posterior samples (5,000 × 30 / 7.0 s ≈ 21,400). |
 | CNN maps/s at 64², CPU | 449 (run-to-run noise ≈ 5%) |
 | CNN maps/s at 128², CPU | 134 |
 | CNN maps/s at 64², MPS | 7,447 |

@@ -3,7 +3,7 @@ import pytest
 
 from msbi import discrepancy, geometry, spectra
 
-NAMES = ["S1", "S2", "S3", "S4", "S5", "D1", "D3", "A1"]
+NAMES = ["S1", "S2", "S3", "S4", "S5", "T1", "O1", "A1"]
 LS = [250, 1000, 2000]
 
 
@@ -33,7 +33,8 @@ def test_pilot_numbers_S1_L1000():
 @pytest.mark.parametrize("L", LS)
 @pytest.mark.parametrize("name", NAMES)
 def test_residual_identity(name, L):
-    """b_res = b_lin - (theta_dagger - theta0), exactly, in sigma units. No 'residual ~ 0' claim."""
+    """Consistency guard, not evidence: b_res = b_lin - (theta_dagger - theta0) is an algebraic identity
+    (r = delta - g.dtheta), so this checks the implementation. No 'residual ~ 0' claim."""
     d = analyze(name, L)
     np.testing.assert_allclose(d.b_res, d.b_lin - d.b_exact, rtol=0, atol=1e-10)
 
@@ -57,24 +58,26 @@ def test_gamma2_nan_when_bias_vanishes():
     assert geometry.gamma2(4.0, np.array([1.0, -2.0])) == pytest.approx(1.0)  # lam / max b^2
 
 
-TEMPLATE_TOL = {"S1": 0.01, "S2": 0.01, "S3": 0.01, "S5": 0.01, "S4": 0.03}
+# Regression pins (decision A, 23 Dec 2026): norm-relative template error ||b_lin - b|| / ||b|| in percent at the
+# continuum pilot geometry, taken from the pilot (reference/toy_checks_rq1_rq2_rq3.py, recomputed 23 Dec 2026).
+# Template error is a property of each profile, not a test of the code, so these are pins, not thresholds.
+TEMPLATE_PINS = {  # L = 250, 1000, 2000
+    "S1": (0.06, 0.06, 0.06), "S2": (0.19, 0.19, 0.19), "S3": (0.08, 0.10, 0.10),
+    "S4": (1.98, 2.12, 2.14), "S5": (0.99, 1.02, 1.03),
+}
+PIN_TOL_PP = 0.02  # percentage points
 
 
-# The S5 template error is 1.02% at L = 1000 and 1.03% at L = 2000 (0.99% at 250), above the 1% criterion.
-# Kept as strict xfail so the criterion stays as specified and the miss stays visible (see M1 summary).
-_S5_MISS = pytest.mark.xfail(strict=True, reason="S5 norm-relative template error 1.02-1.03% > 1% at L >= 1000")
-CASES = [pytest.param(n, L, marks=_S5_MISS) if (n == "S5" and L >= 1000) else (n, L) for n in TEMPLATE_TOL for L in LS]
-
-
-@pytest.mark.parametrize("name,L", CASES)
-def test_template_error(name, L, record_property):
+@pytest.mark.parametrize("name", list(TEMPLATE_PINS))
+@pytest.mark.parametrize("i,L", list(enumerate(LS)))
+def test_template_error_pins(name, i, L, record_property):
     d = analyze(name, L)
     norm_rel, per_comp = geometry.template_error(d)
     record_property("norm_rel", float(norm_rel))
     record_property("per_component_rel", [float(x) for x in per_comp])
-    print(f"{name} L={L}: norm-relative {norm_rel:.4f}, per-component {np.round(per_comp, 4)}")
+    print(f"{name} L={L}: norm-relative {100*norm_rel:.3f}%, per-component {np.round(100*per_comp, 3)}%")
     assert np.all(np.isfinite(per_comp))
-    assert norm_rel <= TEMPLATE_TOL[name]
+    assert abs(100 * norm_rel - TEMPLATE_PINS[name][i]) <= PIN_TOL_PP
 
 
 def test_template_error_S4_lnA_component_is_large():
@@ -89,10 +92,10 @@ def test_gamma2_independent_of_area_for_S1():
 
 
 @pytest.mark.parametrize("L,kmax", [(1000, 1.0), (1000, 5.0)])
-def test_D3_has_no_first_order_bias_but_is_detectable(L, kmax):
+def test_O1_has_no_first_order_bias_but_is_detectable(L, kmax):
     b = spectra.make_bins(L)
-    b = b.first(int(np.sum(b.kc <= kmax)))  # D3 is orthogonal for the bins up to its own k_max only
-    d = geometry.analyze(discrepancy.make_d3(L, kmax), b)
+    b = b.first(int(np.sum(b.kc <= kmax)))  # O1 is orthogonal for the bins up to its own k_max only
+    d = geometry.analyze(discrepancy.make_o1(L, kmax), b)
     np.testing.assert_allclose(d.b_lin, 0.0, atol=1e-9)
     assert d.lam_lin > 1.0
     np.testing.assert_allclose(d.absorbed, 0.0, atol=1e-12)
@@ -116,3 +119,31 @@ def test_table_rows_match_analyze():
     row = df[(df.profile == "S1") & (df.L == 250)].iloc[0]
     assert row.gamma2 == pytest.approx(analyze("S1", 250).gamma2)
     assert np.isnan(df[df.profile == "A1"].gamma2).all()
+
+
+def test_gamma2_M_pilot_values_L1000():
+    # decision D: S1 gives gamma2 = 0.0275 and gamma2_M = 0.0018; S5 gives 0.968 and 0.963 (continuum, L = 1000)
+    s1, s5 = analyze("S1", 1000), analyze("S5", 1000)
+    assert s1.gamma2 == pytest.approx(0.0275, abs=5e-5) and s1.gamma2_M == pytest.approx(0.0018, abs=5e-5)
+    assert s5.gamma2 == pytest.approx(0.968, abs=5e-4) and s5.gamma2_M == pytest.approx(0.963, abs=5e-4)
+
+
+@pytest.mark.parametrize("L", LS)
+@pytest.mark.parametrize("name", NAMES)
+def test_gamma2_M_not_above_gamma2(name, L):
+    d = analyze(name, L)
+    if name == "A1":
+        assert np.isnan(d.gamma2_M)
+    else:
+        assert d.gamma2_M <= d.gamma2 * (1 + 1e-12)
+
+
+def test_gamma2_M_first_order_is_perp_over_parallel():
+    # to first order gamma2_M = ||delta_perp||^2 / ||delta_par||^2 in the N_b metric: the ratio -> 1 as the amplitude -> 0
+    b = spectra.make_bins(1000)
+    def ratio(m):
+        d = geometry.analyze(discrepancy.get("S1", m), b)
+        first_order = d.lam_lin / (d.absorbed @ spectra.fisher(b) @ d.absorbed)
+        return d.gamma2_M / first_order
+    assert abs(ratio(0.05) - 1) < 0.01
+    assert abs(ratio(0.05) - 1) < abs(ratio(1.0) - 1)

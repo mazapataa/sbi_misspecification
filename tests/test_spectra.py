@@ -5,7 +5,7 @@ from msbi import discrepancy, spectra
 
 LS = [250, 500, 1000, 2000]
 PILOT_NAME = {"S1": "S1 f=.10 kb=1", "S2": "S2 f=.15 kb=.5", "S3": "S3 f=.05 kb=2", "S4": "S4 f=.20 kb=3 sharp",
-              "S5": "S5 bump 5% at k=1", "D1": "D1 pure tilt eps=.02", "A1": "A1 none"}
+              "S5": "S5 bump 5% at k=1", "T1": "D1 pure tilt eps=.02", "A1": "A1 none"}
 
 
 @pytest.mark.parametrize("L", LS)

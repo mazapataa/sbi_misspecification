@@ -40,17 +40,18 @@ Status: M0 complete 23 Dec 2026. The held-out files (`heldout.yaml`, `heldout_pi
 
 ### M1: Analytic Gaussian-field testbed (days 1–2)
 
-Status (23 Dec 2026): code, notebook 01 (≈ 3 s) and all tests done, with **one criterion missed**: the S5 template error is 1.02% at L = 1000 and 1.03% at L = 2000 (0.99% at L = 250), against the ≤ 1% criterion. It is kept as a strict xfail pending a decision; the S4 criterion (≤ 3%) passes at 2.0–2.1%.
+Status (23 Dec 2026): DONE. Decision A: the ≤ 1% / ≤ 3% template-error criterion was a design error (template error is a property of each profile, not a test of the code). It is replaced by regression pins at the continuum pilot geometry (±0.02 percentage points). M1 follow-ups (renames D1 → T1 and D3 → O1, γ²_M, pins) are in the commit "M1 follow-ups".
 
 - [x] `spectra.py`: log-spaced bins, N_b, the binned gamma sampler, the Whittle fit (vectorized Newton, as in `reference/toy_checks_rq1_rq2_rq3.py`), Fisher matrix, b_lin, θ†, λ
-- [x] `discrepancy.py`: S1–S5, D1 (pure tilt), D3 (orthogonal by construction at a given k_max), A1. Each is a function of k, kept in a registry keyed by name.
+- [x] `discrepancy.py`: S1–S5, T1 (pure tilt), O1 (orthogonal by construction at a given k_max), A1. Each is a function of k, kept in a registry keyed by name.
 - [x] `fields.py`: the 2-D Gaussian field by FFT, matching spectra.py. Test: the mean binned P̂ over 2,000 maps agrees with P within 3 standard errors per bin.
 - [x] `geometry.py`: Π, Δ⊥, γ² (analytic version)
-- [ ] Tests that reproduce CLAUDE.md §3 (all pass except the S5 ≤ 1% item, see status above):
+- [x] Tests that reproduce CLAUDE.md §3:
   - S1's γ² = 0.0285 ± 0.002 at L = 250;
-  - ‖b_lin − (θ† − θ0)‖ / ‖θ† − θ0‖ (both in σ units) is ≤ 1% for S1, S2, S3 and S5, and ≤ 3% for S4. For S4 the ln A component alone is off by 22% (3.16σ against 4.06σ), so also report the error per component;
+  - regression pins (decision A) on the norm-relative template error ‖b_lin − (θ† − θ0)‖ / ‖θ† − θ0‖, to ±0.02 percentage points at L = 250 / 1000 / 2000: S1 0.06 / 0.06 / 0.06%; S2 0.19 / 0.19 / 0.19%; S3 0.08 / 0.10 / 0.10%; S4 1.98 / 2.12 / 2.14%; S5 0.99 / 1.02 / 1.03%. The per-component errors are still reported (for S4 the ln A component alone is off by 22%);
   - **for every profile and area, b_res equals b_lin − (θ† − θ0) to within 1e-10σ** (the exact identity), with no blanket "residual ≈ 0" assertion;
-  - for A1, b = 0 and λ = 0 to 1e-12, and γ² returns NaN.
+  - for A1, b = 0 and λ = 0 to 1e-12, and γ² returns NaN;
+  - γ² and γ²_M at L = 1000 (decision D): S1 0.0275 and 0.0018; S5 0.968 and 0.963; γ²_M ≤ γ² everywhere.
 - [x] `notebooks/01_testbeds`: show fields, spectra, the discrepancy profiles and the gamma likelihood check. Light computation only.
 - **Acceptance:** tests pass; notebook 01 runs in under 2 minutes.
 

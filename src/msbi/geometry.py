@@ -22,7 +22,8 @@ class Decomposition:
     b_res: np.ndarray        # residual-propagated; equals b_lin - b_exact exactly
     lam: float               # Whittle noncentrality at theta_dagger
     lam_lin: float           # first-order version, sum_b N_b Delta_perp,b^2
-    gamma2: float
+    gamma2: float            # lam / max_k b_k^2 (pilot definition; the 130/280 thresholds refer to it)
+    gamma2_M: float          # lam / (dtheta^T F dtheta), Fisher-norm version; <= gamma2
 
 
 def projector(bins):
@@ -37,6 +38,13 @@ def gamma2(lam, b):
     return float("nan") if bmax < 1e-12 else float(lam) / bmax**2
 
 
+def gamma2_fisher(lam, dtheta, bins, b):
+    """gamma^2_M = lambda / (dtheta^T F dtheta): parameterisation-invariant; NaN when |b| < 1e-12."""
+    if float(np.max(np.abs(b))) < 1e-12:
+        return float("nan")
+    return float(lam) / float(dtheta @ spectra.fisher(bins) @ dtheta)
+
+
 def analyze(profile, bins, theta0=spectra.TH0):
     delta = np.asarray(profile(bins.kc), dtype=float)
     sig = spectra.sigma(bins)
@@ -45,10 +53,11 @@ def analyze(profile, bins, theta0=spectra.TH0):
     perp = delta - bins.g @ absorbed
     b_exact = dth / sig
     lam = spectra.noncentrality(delta, dth, bins)
+    gamma2_M = gamma2_fisher(lam, dth, bins, b_exact)
     return Decomposition(
         sigma=sig, delta=delta, dtheta=dth, absorbed=absorbed, delta_perp=perp,
         b_exact=b_exact, b_lin=absorbed / sig, b_res=spectra.residual_shift(delta, dth, bins, theta0) / sig,
-        lam=lam, lam_lin=float(np.sum(bins.Nb * perp**2)), gamma2=gamma2(lam, b_exact),
+        lam=lam, lam_lin=float(np.sum(bins.Nb * perp**2)), gamma2=gamma2(lam, b_exact), gamma2_M=gamma2_M,
     )
 
 
@@ -71,5 +80,5 @@ def table(names, Ls, m=1.0):
             d = analyze(discrepancy.get(name, m), bins)
             norm_rel, _ = template_error(d)
             rows.append(dict(L=L, profile=name, b_lnA=d.b_exact[0], b_n=d.b_exact[1], blin_lnA=d.b_lin[0], blin_n=d.b_lin[1],
-                             bres_lnA=d.b_res[0], bres_n=d.b_res[1], lam=d.lam, gamma2=d.gamma2, template_rel=norm_rel))
+                             bres_lnA=d.b_res[0], bres_n=d.b_res[1], lam=d.lam, gamma2=d.gamma2, gamma2_M=d.gamma2_M, template_rel=norm_rel))
     return pd.DataFrame(rows)
