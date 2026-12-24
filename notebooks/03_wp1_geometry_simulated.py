@@ -150,3 +150,106 @@ print(ad.pivot(index="profile", columns="field", values="ratio [95%]").to_string
 # %%
 print("T1 γ² (max over cells):", df[df.profile == "T1"].gamma2.max())
 print(df[df.profile == "O1"].pivot_table(index=["field", "summary"], columns="N", values="lam").round(4).to_string())
+
+# %% [markdown]
+# ---
+# # M2 close-out (decisions of 24 Dec 2026)
+#
+# ## H1 status (recorded verbatim in CLAUDE.md §3b)
+#
+# - Clause 1 (Gaussian PS γ² < 130 at every area): met. Maximum 1.0.
+# - Tenfold clause for fixed higher-order summaries: falsified. Maximum ratio 3.29 [2.76, 3.88]; 0 of 40 cases ≥ 10. The learned summary is pending in M5.
+# - Area falsifier as originally written: fired, but confounded. The analysis range moved with the box (2k_f from 0.49 to 0.061), and the lognormal non-Gaussianity changed with area (pixel variance from 0.89 to 1.63).
+#
+# ## M2c: the controlled area scan
+#
+# **Pre-registered before it was run.** Every Gaussian and lognormal field is generated with P(k) = 0 for k < 0.49, and the analysis range is k ∈ [0.49, 5] at every N ∈ {64, 128, 256, 512}, so every area has the same k content and only the number of modes changes. Peak thresholds are quantiles of the fiducial peak-height distribution (fixed once per field type and N), so no bin empties. **Corrected falsifier:** H1's area clause fails if the lognormal-PS γ² of any of S1–S5 varies by more than a factor of 2 across N in this scan.
+
+# %%
+dfc, bootsc, _ = evidence.load_wp1(root / "results", "wp1c")
+Pcut = lambda k: np.where(k >= 0.49 * (1 - 1e-9), k**-2.0, 0.0)
+vc = {N: fields.lognormal_variance(Pcut, fields.Grid(N, N * spectra.PIXEL)) for N in (64, 128, 256, 512)}
+print("lognormal pixel variance with the cut:", {N: round(v, 3) for N, v in vc.items()}, "(without it: 0.886 at N = 64 to 1.626 at N = 512)")
+print("d_eff of the peaks summary in the controlled scan:", sorted(set(dfc[dfc.summary == "peaks"].d_eff)), "(no bin empties)")
+for field in ("lognormal", "gaussian"):
+    ct = evidence.corrected_area_falsifier(dfc, bootsc, profiles, field=field)
+    ct["max_N / min_N [95%]"] = ct.apply(lambda x: f"{x.ratio:.2f} [{x.ratio_lo:.2f}, {x.ratio_hi:.2f}]", axis=1)
+    print(f"\n{field} PS, γ² across N in the controlled scan:"); print(ct[["profile", "max_N / min_N [95%]", "argmax_N", "argmin_N", "fails"]].to_string(index=False))
+    if field == "lognormal":
+        print("\n=> corrected area falsifier fires for", int(ct.fails.sum()), "of 5 profiles (criterion: ratio > 2)")
+
+# %%
+fig = plotting.plot_gamma2_grid(dfc, req130, req280, col="gamma2"); plt.show()
+print("largest upper interval limit over all S1–S5 cells of the controlled scan:", round(dfc[dfc.profile.isin(['S1','S2','S3','S4','S5'])].gamma2_hi.max(), 3))
+
+# %% [markdown]
+# ### Area decomposition (SPECULATIVE interpretation)
+#
+# The ratio γ²(physical scan) / γ²(controlled scan) at each N (the physical scan re-run with the same quantile peak binning, so the peaks summary is compared like with like; the PS and wavelet results are identical to the original run). **INFERRED:** it separates pure mode counting (the controlled scan) from the effect of the box on the analysis range and, for lognormal fields, of large-scale power on small-scale statistics through mode coupling.
+# **SPECULATIVE:** this decomposition may be a toy mechanism for the faster-than-√area bias growth reported by Tersenov et al. 2026 (arXiv:2609.09131). Nothing beyond the toy is claimed.
+
+# %%
+dfq, bootsq, _ = evidence.load_wp1(root / "results", "wp1pq")
+dec = evidence.area_decomposition(dfq, bootsq, dfc, bootsc, profiles)
+for field in ("lognormal", "gaussian"):
+    for summ in ("ps", "l1", "peaks"):
+        g = dec[(dec.field == field) & (dec.summary == summ)]
+        v = g.assign(v=g.apply(lambda r: f"{r.ratio:.2f} [{r.ratio_lo:.2f}, {r.ratio_hi:.2f}]", axis=1)).pivot(index="profile", columns="N", values="v")
+        print(f"{field}, {summ}: γ²(physical) / γ²(controlled)"); print(v.to_string()); print()
+fig, axs = plt.subplots(1, 2, figsize=(10, 3.3), sharey=True)
+for ax, field in zip(axs, ("gaussian", "lognormal")):
+    for p in ["S1", "S2", "S3", "S4", "S5"]:
+        g = dec[(dec.field == field) & (dec.summary == "ps") & (dec.profile == p)].sort_values("N")
+        ax.plot(g.N, g.ratio, "o-", color=plotting.PROFILE_COLORS[p], label=p); ax.fill_between(g.N, g.ratio_lo, g.ratio_hi, color=plotting.PROFILE_COLORS[p], alpha=0.2, lw=0)
+    ax.axhline(1, color="k", lw=0.8); ax.set_xscale("log", base=2); ax.set_yscale("log"); ax.set_title(f"{field}, PS"); ax.set_xlabel("N")
+axs[0].set_ylabel("γ²(physical) / γ²(controlled)"); axs[0].legend(ncol=3); plt.tight_layout(); plt.show()
+
+# %% [markdown]
+# **Reading the decomposition (INFERRED, computed).** At N = 64 the two scans analyse the same modes, so the Gaussian-PS ratio is exactly 1. For the Gaussian field the ratio grows only through the moving analysis range (the cutoff 2k_f). For the lognormal field it grows further. Dividing the lognormal ratio by the Gaussian one removes the cutoff effect and leaves the part that depends on the field's non-Gaussianity, i.e. the large-scale power coupling into small-scale statistics (SPECULATIVE as a mechanism). The peaks ratios are not interpretable: the controlled-scan peaks γ² is 10⁻³–10⁻², where the estimator is noise-dominated.
+
+# %%
+for summ in ("ps", "l1"):
+    r = dec[dec.summary == summ].pivot_table(index=["profile", "N"], columns="field", values="ratio")
+    print(f"{summ}: (lognormal ratio) / (Gaussian ratio), the non-Gaussian share of the area dependence")
+    print((r.lognormal / r.gaussian).unstack("N").round(2).to_string()); print()
+
+# %% [markdown]
+# ## Monte Carlo GoF null (replacing χ²(j − 2))
+#
+# For every (field type, N, scale cut j): 20,000 replicates of the goodness-of-fit statistic under A1 with the same Whittle fit as the analysis, giving the critical value; the A1 rejection rate is then measured on 2,000 independent replicates (different seeds). The record of why this was needed, the χ² rates with R = 16,000, is `results/summary/a1_rejection.csv` (N = 512: 0.046 at j = 3 rising to 0.061 at j = 19; N = 64, j = 5: −4.9 s.e.).
+
+# %%
+mcA1 = pd.read_csv(root / "results" / "summary" / "a1_rejection_mc.csv")
+prim = mcA1[mcA1.test_tag == 3]
+s = prim.groupby(["experiment", "field", "N"]).agg(cuts=("j", "size"), rate_min=("rate", "min"), rate_max=("rate", "max"), mean_z=("z_vs_0p05", "mean"),
+                                                    max_abs_z=("z_vs_0p05", lambda z: z.abs().max()))
+s["crit_mc/chi2 range"] = prim.assign(r=prim.crit_mc / prim.crit_chi2).groupby(["experiment", "field", "N"]).r.agg(lambda r: f"{r.min():.2f}–{r.max():.2f}")
+print(s.round(3).to_string())
+print(f"\nprimary check: {len(prim)} (cell, cut) rows in 16 cells; overall mean rate {prim.rate.mean():.4f}, mean z {prim.z_vs_0p05.mean():+.2f}; "
+      f"rows beyond 3 s.e.: {int((prim.z_vs_0p05.abs() > 3).sum())} in cells {s[s.max_abs_z > 3].index.tolist()}")
+
+# %% [markdown]
+# **Status of the criterion (within ±3 s.e. of 0.05 at every N and j, independent seeds).** On the primary draw (2,000 test replicates) it is met in 14 of 16 cells and not met in two, by 3 of 254 rows with opposite signs and no overall offset: Gaussian N = 512 (physical scan) at j = 14, and lognormal N = 256 (controlled scan) at j = 16–17. Both were replicated on fresh independent draws:
+
+# %%
+for tag, lab in ((4, "2,000 fresh draws"), (5, "20,000 fresh draws")):
+    r = mcA1[mcA1.test_tag == tag]
+    t = r.groupby(["experiment", "field", "N"]).agg(rate_min=("rate", "min"), rate_max=("rate", "max"), mean_rate=("rate", "mean"),
+                                                     max_abs_z=("z_vs_0p05", lambda z: z.abs().max()), max_abs_z_incl_null_error=("z_incl_null_error", lambda z: z.abs().max()))
+    print(lab); print(t.round(4).to_string()); print()
+
+# %% [markdown]
+# The 2,000-draw replications are within 3 s.e. (max |z| 1.54 and 0.92). With 20,000 fresh draws Gaussian N = 512 is within 3 s.e.; lognormal N = 256 (controlled) shows a small residual over-rejection (mean rate 0.053, z = 3.8 against the test s.e. alone and 2.7 once the 1.5×10⁻³ error of a critical value estimated from 20,000 null replicates is included). That is the resolution limit of a 20,000-replicate null (INFERRED); a null with about 10⁵ replicates would remove it.
+
+# %% [markdown]
+# ## The DP1 table recomputed with the Monte Carlo λ_β
+#
+# For each cell the profile with the largest γ² (from the original table), the Monte Carlo noncentrality for power 0.5 and 0.9 along that profile's Δ⊥, and the requirement λ_β/b_tol². The 130/280 are the χ²(18) values; a summary with d_eff numbers has d_eff − 2 degrees of freedom, so ℓ1 (4 numbers) needs less and a 17-bin PS about the same. The last column is the upper 95% limit of γ² as a fraction of the Monte Carlo requirement for power 0.5.
+
+# %%
+for exp, label in (("wp1", "physical scan (the DP1 table)"), ("wp1c", "controlled scan")):
+    mc = pd.read_csv(root / "results" / "summary" / f"{exp}_dp1_mc.csv")
+    print(label)
+    print(mc[["field", "summary", "N", "profile", "d_eff", "gamma2", "gamma2_hi", "req130_chi2", "req130_mc", "req280_chi2", "req280_mc", "hi_over_req130_mc"]].round(3).to_string(index=False))
+    print(f"=> cells with γ² upper limit ≥ the Monte Carlo requirement for power 0.5: {int((mc.hi_over_req130_mc >= 1).sum())} of {len(mc)}; "
+          f"largest ratio {mc.hi_over_req130_mc.max():.3f} (the requirement is ≥ {mc.req130_mc.min():.0f})\n")

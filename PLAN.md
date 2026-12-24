@@ -65,15 +65,32 @@ Status (23 Dec 2026): built and run; stopped at **DP1** with the evidence table.
 - [x] `geometry.py` simulated version: J by central finite differences with common random numbers (the same seeds at θ ± h), C from 2,000 simulations at θ0 with the Hartlap correction, then γ² per summary.
 - [x] `scripts/run_wp1.py` with `configs/wp1_lognormal.yaml`: Gaussian and lognormal fields × {PS, peaks, ℓ1} × 4 areas (N = 64, 128, 256, 512 at pixel size 0.4) × the development profiles. About 2.2×10⁵ maps with common random numbers (12–16 settings × 2,000 seeds per cell); stores summaries and bootstrap replicates only.
 - [x] `notebooks/03_wp1_geometry_simulated`: load the results, plot γ² by summary and area against the thresholds, and state H1 pass/fail with intervals (bootstrap over simulations).
-- **DP1 (end of week 1).** Ask the user.
-  - If **every** γ² < γ²_req: drop the detection-based scale rule, and WP1 becomes the geometry/negative-result note.
-  - If some summary reaches γ² ≥ 280 on lognormal fields: add M2b, testing the label-free scale-selection rule against the oracle cut, using that summary.
+- **DP1 (end of week 1). DECIDED 24 Dec 2026: Branch A** (see the next subsection).
+  - If **every** γ² < γ²_req: drop the detection-based scale rule, and WP1 becomes the geometry/negative-result note. ← chosen
+  - If some summary reaches γ² ≥ 280 on lognormal fields: add M2b, testing the label-free scale-selection rule against the oracle cut, using that summary. ← not triggered; conditionally re-opened in M5.
+
+### DP1 outcome and M2 close-out (decided 24 Dec 2026)
+
+- **Branch A, with one conditional re-opening.** All 24 S1–S5 cells are below 130; the largest upper 95% limit is 4.59, about 30× short. O1 is a control with b ≈ 0 by construction: it is excluded from the DP1 condition and reported through λ only. No M2b: WP1 becomes the geometry and negative-result note.
+- **Conditional (M5):** compute γ² for the learned CNN summary on lognormal fields with the same machinery. If any S1–S5 cell reaches γ² ≥ 280, re-open M2b with that summary, and tell the user.
+- **Thresholds:** 130 and 280 were derived for an 18-dof χ² test. Summaries with larger effective dimension need a larger λ for the same power, so they make Branch A more conservative, not less.
+- **H1 status** (recorded verbatim in CLAUDE.md §3b; do not re-word).
+- [x] **M2c, controlled area scan** (pre-registered 24 Dec 2026, before it was run): all Gaussian and lognormal fields generated with P(k) = 0 for k < 0.49, and the analysis range k ∈ [0.49, 5] at every N ∈ {64, 128, 256, 512}. Pixel variance and non-Gaussianity are then the same at every N; only the number of modes changes. **Corrected falsifier:** H1's area clause fails if the lognormal-PS γ² of any of S1–S5 varies by more than a factor of 2 across N in this scan. Then report the area decomposition per profile and summary, γ²(physical scan) / γ²(controlled scan) at each N (SPECULATIVE in notebook 03: a toy mechanism, possibly related to Tersenov et al. 2026).
+- [x] **Monte Carlo GoF null** replacing χ²(j − 2): 20,000 replicates of the GoF statistic under A1 per (field type, N, j), same fitting procedure, cached in `results/`. A1 rejection re-tested on independent seeds, within ±3 s.e. of 0.05 at every N and j. The R = 16,000 χ² table (`results/summary/a1_rejection.csv`) stays as the record of why. The DP1 table is recomputed with the Monte Carlo λ_β.
+- [x] **Peak thresholds** for M2c and everything later: quantiles of the A1 peak-height distribution at the fiducial θ, fixed once per field type and N. The σ-binned M2 results are kept as they are.
+- [ ] **Intervals:** before the WP1 note, switch to intervals from independent simulation batches (≥ 20 batches), and re-check coverage against the analytic Gaussian-PS values (the bootstrap intervals cover 86–88%, not 95%).
 
 ---
 
 ## Week 2
 
 ### M3: NPE training and calibration (days 6–7)
+
+Decisions made while implementing (24 Dec 2026; the plan did not specify them, change on request):
+- **Prior:** uniform box θ₀ ± 0.5, i.e. ln A ∈ [−0.5, 0.5], n ∈ [1.5, 2.5]. The linearised posterior s.d. is 0.04–0.2 at N = 64 and 128, so the posterior stays inside the box.
+- **Best fixed higher-order summary = wavelet ℓ1.** M2c does not change the M2 choice: ℓ1 beats peaks in the geometric-mean γ² on lognormal fields (0.091 against 0.050 in the physical scan, 0.027 against 0.016 in the controlled scan; 18 of 20 and 11 of 20 cells) and gives the tighter posterior on both parameters for Gaussian fields; on lognormal fields the (ln A, n) volume is about equal (peaks are tighter on n, looser on ln A). It also has 4 numbers and needs no quantile calibration.
+- **Inputs** are log(summary), z-scored by the flow. **Seeds:** a seed fixes the network initialisation and the 5×10⁴ training simulations; the 1,000 test simulations are the same for every seed and summary.
+- **Acceptance** uses HPD coverage at 68% and 95% (±0.03). The Monte Carlo s.e. with 1,000 tests is 0.0148 and 0.0069, so ±0.03 is 2.0 and 4.3 s.e.: a few 68% failures are expected by chance even for perfect NPEs. TARP and SBC are reported alongside.
 
 - [ ] `npe.py`: train an sbi NPE (MAF or NSF) on summaries; batch posterior sampling; posterior mean and standard deviation; SBC ranks and TARP-style coverage at 68% and 95% on 1,000 held-in test simulations.
 - [ ] `scripts/train_npe.py` with `configs/wp2_npe_*.yaml`: summaries {PS, best HOS} × fields {Gaussian, lognormal} × areas {64², 128²} × 3 seeds, with 5×10⁴ simulations and early stopping. That is about 24 trainings × ~8 min ≈ 3–4 CPU-h; run it in the background.
@@ -117,6 +134,7 @@ Status (23 Dec 2026): built and run; stopped at **DP1** with the evidence table.
   - Store the training maps as a float32 memmap (≈ 0.8 GB), or generate them on the fly.
 - [ ] Optional, now affordable on MPS: repeat at 128² (≈ 24 min per run on MPS), to test area dependence with learned summaries.
 - [ ] Run influence maps and baselines as in M4 (about 1 CPU-h).
+- [ ] **DP1 conditional:** γ² for the CNN summary on lognormal fields, S1–S5, at all N. If any cell reaches ≥ 280, re-open M2b with that summary and tell the user.
 - [ ] Extend `notebooks/05_wp2_influence`, or add `05b_wp2_cnn`.
 - **Acceptance:** CNN posteriors pass coverage; results tables are saved.
 

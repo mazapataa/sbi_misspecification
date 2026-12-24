@@ -202,3 +202,8 @@ def lattice_table(Ns, names, m=1.0, pixel=spectra.PIXEL, kmax=spectra.KMAX_ALL, 
             rows.append(dict(N=N, L=L, profile=name, b_lnA=d.b_exact[0], b_n=d.b_exact[1], blin_lnA=d.b_lin[0], blin_n=d.b_lin[1],
                              lam=d.lam, gamma2=d.gamma2, gamma2_M=d.gamma2_M, template_rel=nr))
     return pd.DataFrame(rows)
+
+
+def perp_direction(J, Cinv, Delta):
+    """Delta_perp = (I - J Pi) Delta: the part of a shift that no parameter change can mimic."""
+    return Delta - J @ linear_geometry(J, Cinv, Delta).absorbed

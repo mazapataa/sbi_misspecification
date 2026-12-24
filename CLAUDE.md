@@ -63,6 +63,19 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Pilot geometry.** The continuum geometry (L = 250–2000, 20 log-spaced bins, continuum N_b, k up to 5) stays only to reproduce the pilot.
 - **Naming.** The M1/M2 profiles are S1–S5, T1 (pure tilt), O1 (orthogonal to the model at a given k_max) and A1 (none). D1, D2 and D3 are reserved for the WP3 regimes.
 
+## 3b. DP1 decisions and H1 status (24 Dec 2026)
+
+- **DP1: Branch A**, with one conditional re-opening. All 24 S1–S5 cells are below 130 (largest upper 95% limit 4.59). O1 is a control with b ≈ 0 by construction; it is excluded from the DP1 condition and reported through λ only. Detection-based scale rule dropped (no M2b): WP1 is the geometry and negative-result note. **Conditional:** in M5, compute γ² for the learned CNN summary on lognormal fields with the same machinery; if any S1–S5 cell reaches γ² ≥ 280 there, re-open M2b with that summary and tell the user.
+- **The 130/280 thresholds were derived for an 18-dof χ² test.** Summaries with larger effective dimension need a larger λ for the same power, so they make Branch A more conservative, not less.
+- **H1 status (do not re-word):**
+  - Clause 1 (Gaussian PS γ² < 130 at every area): met. Maximum 1.0.
+  - Tenfold clause for fixed higher-order summaries: falsified. Maximum ratio 3.29 [2.76, 3.88]; 0 of 40 cases ≥ 10. The learned summary is pending in M5.
+  - Area falsifier as originally written: fired, but confounded. The analysis range moved with the box (2k_f from 0.49 to 0.061), and the lognormal non-Gaussianity changed with area (pixel variance from 0.89 to 1.63).
+- **Corrected area test (M2c, pre-registered before it was run):** fields generated with P(k) = 0 for k < 0.49 and analysed over k ∈ [0.49, 5] at every N ∈ {64, 128, 256, 512}. H1's area clause fails if the lognormal-PS γ² of any of S1–S5 varies by more than a factor of 2 across N in this scan. The area decomposition γ²(physical) / γ²(controlled) is SPECULATIVE.
+- **GoF calibration:** the χ²(j − 2) reference is replaced by a Monte Carlo null (20,000 replicates per field type, N and j, same fitting procedure, cached in `results/`), because the χ² approximation is off for merged bins of 8–50 modes (rate drift from 0.046 to 0.061 at N = 512; −4.9 s.e. at N = 64, j = 5; record: `results/summary/a1_rejection.csv`).
+- **Intervals:** the bootstrap intervals cover 86–88% instead of 95%. Before the WP1 note, use intervals from independent simulation batches (≥ 20 batches) and re-check coverage against the analytic Gaussian-PS values.
+- **Peak counts** (M2c and later): thresholds are quantiles of the A1 peak-height distribution at the fiducial θ, fixed once per field type and N, not multiples of σ. The σ-binned M2 results are kept as they are.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
@@ -109,12 +122,12 @@ misspec-sbi-toy/
     discrepancy.py  # discrepancy families as k-space or pixel-space operators; registry
     summaries.py    # power spectrum, peak counts, multiscale wavelet l1, Minkowski (optional)
     nets.py         # CNN compressor; summary MLP
-    npe.py          # sbi wrappers: train, sample, posterior mean/sd, SBC/TARP coverage
+    npe.py          # sbi wrappers: train to convergence, sample, posterior mean/sd, SBC ranks, HPD and TARP coverage
     geometry.py     # analytic Pi, Delta_perp, lambda, gamma^2, gamma^2_M; simulated J (CRN differences), Hartlap C, bootstrap
     simulate.py     # common-random-number simulation of summaries at many settings (WP1)
     evidence.py     # DP1 / H1 evidence tables from the WP1 runs
     influence.py    # covariance estimator, finite-difference Jacobian, template propagation
-    checks.py       # prior-predictive, posterior-predictive, GoF chi^2, Mahalanobis, PQMass wrapper
+    checks.py       # GoF statistic and its Monte Carlo null, A1 rejection rates, scale-cut study (later: prior/posterior-predictive, PQMass)
     regimes.py      # WP3 location model, classifiers, routing policies
     io.py           # save_run / load_run / list_runs, config hashing, meta
     plotting.py     # consistent figure style

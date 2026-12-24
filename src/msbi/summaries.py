@@ -26,6 +26,10 @@ class SummarySpec:
     def with_reference(self, mean, std):
         return SummarySpec(self.edges, self.sigmas_pix, self.nu_edges, float(mean), float(std))
 
+    def with_peak_edges(self, edges):
+        """Peak-height bin edges as absolute thresholds (quantile binning): mean 0, unit 1."""
+        return SummarySpec(self.edges, self.sigmas_pix, tuple(float(e) for e in edges), 0.0, 1.0)
+
 
 def smooth_bank(xk, grid, sigmas_pix):
     """Gaussian-smoothed maps for each sigma (in pixels), shape (n, N, N) each."""
@@ -38,14 +42,27 @@ def power_spectrum(xk, grid, edges):
     return fields.binned_power_r(xk, grid, edges)
 
 
+def peak_heights(sm):
+    """(map index, height) of every 8-neighbour local maximum (periodic)."""
+    sm = np.asarray(sm)
+    is_peak = sm >= ndimage.maximum_filter(sm, size=(1, 3, 3), mode="wrap")
+    return np.nonzero(is_peak)[0], sm[is_peak]
+
+
+def peak_quantile_edges(xk, grid, spec, probs):
+    """Thresholds at the given quantiles of the peak-height distribution of the sigma = 1 pixel field of the maps xk
+    (the A1 fiducial): fixed once per field type and N, so that no bin empties when the field's width changes."""
+    sm = smooth_bank(xk, grid, spec.sigmas_pix[:1])[0]
+    return np.quantile(peak_heights(sm)[1], probs)
+
+
 def peak_counts(sm, ref_mean, ref_std, nu_edges):
     """Counts of 8-neighbour local maxima (periodic) per height bin nu = (value - ref_mean) / ref_std."""
     sm = np.asarray(sm)
     n = len(sm)
     nb = len(nu_edges) + 1
-    is_peak = sm >= ndimage.maximum_filter(sm, size=(1, 3, 3), mode="wrap")
-    i = np.nonzero(is_peak)[0]
-    nu = (sm[is_peak] - ref_mean) / ref_std
+    i, h = peak_heights(sm)
+    nu = (h - ref_mean) / ref_std
     b = np.searchsorted(np.asarray(nu_edges), nu)
     return np.bincount(i * nb + b, minlength=n * nb).reshape(n, nb)
 

@@ -124,6 +124,7 @@ class Lattice:
     N: int
     L: float
     kmax: float
+    kmin: float
     ku: np.ndarray
     mu: np.ndarray
 
@@ -133,16 +134,14 @@ class Lattice:
         All the `spectra` functions (F, theta_dagger, b_lin, lambda) then become exact per-mode sums. `kmin`
         optionally raises the lower cutoff above 2 k_f (to compare areas over a common k range).
         """
-        kf = 2 * np.pi / self.L
-        lo = 2 * kf if kmin is None else kmin
+        lo = self.kmin if kmin is None else kmin
         keep = self.ku >= lo * (1 - 1e-9)
         return Binning(self.L, np.array([lo, self.kmax]), self.ku[keep], self.mu[keep].copy())
 
     def bins(self, nb=NB, min_modes=8):
         """Log-spaced bins over [2 k_f, kmax], merged until each holds at least `min_modes` modes."""
-        kf = 2 * np.pi / self.L
-        e = np.geomspace(2 * kf, self.kmax, nb + 1)
-        e[0] *= 1 - 1e-9  # the lowest modes sit exactly at 2 k_f; keep them inside the first bin
+        e = np.geomspace(self.kmin, self.kmax, nb + 1)
+        e[0] *= 1 - 1e-9  # the lowest modes sit exactly at the cutoff (2 k_f by default); keep them inside the first bin
         cnt = np.bincount(np.searchsorted(e, self.ku, side="right") - 1, weights=self.mu, minlength=nb)
         keep, acc = [0], 0.0
         for i, c in enumerate(cnt):
@@ -160,17 +159,21 @@ class Lattice:
         return GridBins(self.N, self.L, edges, self.ku, self.mu, bin_of)
 
 
-def lattice(N, L, kmax=KMAX_ALL):
+def lattice(N, L, kmax=KMAX_ALL, kmin=None):
+    """Half-plane lattice modes with kmin <= |k| < kmax; kmin defaults to 2 k_f (the area-dependent cutoff).
+    A common kmin (M2c: 0.49) gives every area the same k content."""
     kf = 2 * np.pi / L
     if kmax >= np.pi * N / L:
         raise ValueError("kmax must lie below the Nyquist wavenumber")
+    lo = 2 * kf if kmin is None else float(kmin)
     nmax = int(kmax / kf) + 1
     r = np.arange(-nmax, nmax + 1)
     n2 = (r[:, None] ** 2 + r[None, :] ** 2).ravel()
-    n2 = n2[(n2 >= 4) & (kf * np.sqrt(n2) < kmax)]
+    k = kf * np.sqrt(n2)
+    n2 = n2[(n2 >= 1) & (k >= lo * (1 - 1e-9)) & (k < kmax)]
     counts = np.bincount(n2)
     u = np.flatnonzero(counts)
-    return Lattice(N, float(L), float(kmax), kf * np.sqrt(u), counts[u] / 2.0)
+    return Lattice(N, float(L), float(kmax), lo, kf * np.sqrt(u), counts[u] / 2.0)
 
 
 @dataclass(frozen=True)
@@ -229,9 +232,12 @@ class GridBins:
         return (gam * np.asarray(Pstar_u)) @ self.M1
 
 
-def fit_binned(Phat, gb, iters=60, tol=1e-12):
-    """Whittle fit of theta to binned estimates with the exact lattice model (Fisher scoring, vectorised)."""
+def fit_binned(Phat, gb, iters=60, tol=1e-12, chunk=None):
+    """Whittle fit of theta to binned estimates with the exact lattice model (Fisher scoring, vectorised).
+    `chunk` fits the rows in blocks of that size (memory: a block needs rows x modes numbers)."""
     P = np.atleast_2d(Phat)
+    if chunk is not None and len(P) > chunk:
+        return np.concatenate([fit_binned(P[i:i + chunk], gb, iters, tol) for i in range(0, len(P), chunk)])
     th = np.linalg.lstsq(design(gb.kc), np.log(P).T, rcond=None)[0].T
     n = gb.n
     for _ in range(iters):

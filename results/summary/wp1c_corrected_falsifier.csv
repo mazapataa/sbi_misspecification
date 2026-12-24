@@ -1,0 +1,6 @@
+field,summary,profile,ratio,ratio_lo,ratio_hi,argmax_N,argmin_N,fails
+lognormal,ps,S1,1.26147,1.12423,1.46916,64,512,False
+lognormal,ps,S2,1.4267,1.23561,1.68373,64,512,False
+lognormal,ps,S3,1.20993,1.11292,1.40661,64,512,False
+lognormal,ps,S4,1.30052,1.1384,1.51883,64,512,False
+lognormal,ps,S5,1.29379,1.13817,1.63538,64,512,False

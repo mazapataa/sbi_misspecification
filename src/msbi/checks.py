@@ -58,3 +58,33 @@ def scale_cut_study(gb, profiles, R=400, seed=1, jmin=3, b_tol=0.3, alpha=0.05):
                          P_bias_gt_0p3=float(np.mean(maxb[si] > b_tol)),
                          gamma2=float(lam[-1] / maxb[-1] ** 2) if maxb[-1] > 1e-6 else float("nan")))
     return pd.DataFrame(rows)
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Monte Carlo null for the goodness-of-fit statistic (replaces chi^2(j - 2); decision of 24 Dec 2026)
+# ---------------------------------------------------------------------------------------------------------
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def null_statistics(Phat, gb, jmin=3, chunk=2000, tol=1e-9):
+    """GoF statistic sum_b n_b (Phat_b / mu_b(theta_hat) - 1)^2 at every scale cut j = jmin..B, for each row of binned
+    estimates `Phat` (R, B), with the same Whittle fit as the data analysis. Shape (R, B - jmin + 1)."""
+    Phat = np.asarray(Phat)
+    cuts = [(j, gb.first(j)) for j in range(jmin, gb.B + 1)]
+    out = np.empty((len(Phat), len(cuts)))
+    for c in range(0, len(Phat), chunk):
+        P = Phat[c:c + chunk]
+        for k, (j, gj) in enumerate(cuts):
+            out[c:c + chunk, k] = spectra.gof_stat(P[:, :j], spectra.fit_binned(P[:, :j], gj, tol=tol), gj)
+    return out
+
+
+def critical_values(stats_null, alpha=0.05):
+    """The (1 - alpha) quantile of the null statistic at each scale cut."""
+    return np.quantile(stats_null, 1 - alpha, axis=0)
+
+
+def rejection_rates(stats_new, crit):
+    return np.mean(np.asarray(stats_new) > crit, axis=0)

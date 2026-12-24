@@ -34,28 +34,31 @@ def build_settings(cfg, N):
 
 
 @lru_cache(maxsize=None)
-def _profile(name, N, pixel, kmax, m):
+def _profile(name, N, pixel, kmax, m, kmin=None):
     if name is None:
         return None
     if name == "O1":
         L = N * pixel
-        return discrepancy.make_o1(L, kmax, "S5", m, bins=spectra.lattice(N, L, kmax).modes())
+        return discrepancy.make_o1(L, kmax, "S5", m, bins=spectra.lattice(N, L, kmax, kmin).modes())
     return discrepancy.get(name, m)
 
 
 def make_spec(N, cfg):
-    lat = spectra.lattice(N, N * cfg["pixel"], cfg["kmax"])
+    lat = spectra.lattice(N, N * cfg["pixel"], cfg["kmax"], cfg.get("analysis_kmin"))
     s = cfg["summaries"]
+    kw = {"nu_edges": tuple(s["nu_edges"])} if "nu_edges" in s else {}  # absent with quantile binning (set at calibration)
     return summaries.SummarySpec(edges=lat.bins(s["ps"]["n_bins"], s["ps"]["min_modes"]).edges,
-                                 sigmas_pix=tuple(s["sigmas_pix"]), nu_edges=tuple(s["nu_edges"]))
+                                 sigmas_pix=tuple(s["sigmas_pix"]), **kw)
 
 
-def _spectrum(theta, prof):
+def _spectrum(theta, prof, kmin_field=None):
+    """P(k) = exp(theta0 - theta1 ln k + profile); zero below kmin_field (M2c high-pass: same k content at every N)."""
     th = np.asarray(theta)
 
     def P(k):
         lnP = th[0] - th[1] * np.log(k)
-        return np.exp(lnP if prof is None else lnP + prof(k))
+        out = np.exp(lnP if prof is None else lnP + prof(k))
+        return out if kmin_field is None else np.where(k >= kmin_field * (1 - 1e-9), out, 0.0)
     return P
 
 
@@ -66,7 +69,8 @@ def _batch(args):
     Zk = fields.white_noise_ft(rng, n, grid)
     out = {}
     for name, theta, prof in settings:
-        P = _spectrum(theta, _profile(prof, N, cfg["pixel"], cfg["kmax"], cfg["amplitude"]))
+        P = _spectrum(theta, _profile(prof, N, cfg["pixel"], cfg["kmax"], cfg["amplitude"], cfg.get("analysis_kmin")),
+                      cfg.get("field_kmin"))
         xk = Zk * fields._amp(P, grid)
         if field == "lognormal":
             x = fields.lognormal_from_gaussian(sfft.irfft2(xk, s=(N, N)), fields.gaussian_variance(P, grid))
@@ -75,27 +79,30 @@ def _batch(args):
     return index, out
 
 
-def calibrate(field, N, cfg, spec):
-    """Fixed unit for the peak heights: mean and std of the sigma = 1 pixel field at the fiducial, from independent maps."""
+def calibrate_spec(field, N, cfg):
+    """The summary spec with its fixed peak-height unit: sigma-binned (mean/std of the sigma = 1 pixel fiducial field) or,
+    with summaries.peaks_binning = quantile, thresholds at fixed quantiles of the fiducial peak heights. Independent maps."""
+    spec = make_spec(N, cfg)
     grid = fields.Grid(N, N * cfg["pixel"])
     rng = np.random.default_rng([cfg["seed"], N, 999, 0])
     Zk = fields.white_noise_ft(rng, cfg["calib_maps"], grid)
-    P = _spectrum(spectra.TH0, None)
+    P = _spectrum(spectra.TH0, None, cfg.get("field_kmin"))
     xk = Zk * fields._amp(P, grid)
     if field == "lognormal":
         x = fields.lognormal_from_gaussian(sfft.irfft2(xk, s=(N, N)), fields.gaussian_variance(P, grid))
         xk = sfft.rfft2(x)
-    return summaries.calibrate_reference(xk, grid, spec)
+    if cfg["summaries"].get("peaks_binning", "sigma") == "quantile":
+        return spec.with_peak_edges(summaries.peak_quantile_edges(xk, grid, spec, cfg["summaries"]["peak_probs"]))
+    return spec.with_reference(*summaries.calibrate_reference(xk, grid, spec))
 
 
-def run_cell(field, N, cfg, workers=1, settings=None):
+def run_cell(field, N, cfg, workers=1, settings=None, n_sims=None, seed_tag=0):
+    """Simulate `settings` for `n_sims` common seeds (tag `seed_tag` selects an independent set of seeds)."""
     t0 = time.time()
-    spec = make_spec(N, cfg)
-    mean, std = calibrate(field, N, cfg, spec)
-    spec = spec.with_reference(mean, std)
+    spec = calibrate_spec(field, N, cfg)
     settings = settings or build_settings(cfg, N)
-    nb = cfg["n_sims"] // cfg["batch"]
-    tasks = [(field, N, cfg, settings, spec, i, cfg["batch"], 0) for i in range(nb)]
+    nb = (n_sims or cfg["n_sims"]) // cfg["batch"]
+    tasks = [(field, N, cfg, settings, spec, i, cfg["batch"], seed_tag) for i in range(nb)]
     if workers > 1:
         for v in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "VECLIB_MAXIMUM_THREADS"):
             os.environ[v] = "1"
@@ -106,14 +113,13 @@ def run_cell(field, N, cfg, workers=1, settings=None):
     res.sort(key=lambda r: r[0])
     names = [s[0] for s in settings]
     arrays = {k: np.stack([np.concatenate([r[1][nm][k] for r in res]) for nm in names]) for k in SUMMARY_NAMES}
-    return {"arrays": arrays, "settings": names, "ref": (mean, std), "edges": spec.edges, "wall_time_s": time.time() - t0}
+    return {"arrays": arrays, "settings": names, "ref": (spec.ref_mean, spec.ref_std), "nu_edges": list(spec.nu_edges),
+            "edges": spec.edges, "wall_time_s": time.time() - t0}
 
 
 def time_per_map(field, N, cfg, n=8, repeats=2):
     """Seconds per map for one setting: white noise, field generation (+ exponentiation) and all three summaries."""
-    spec = make_spec(N, cfg)
-    mean, std = calibrate(field, N, dict(cfg, calib_maps=8), spec)
-    spec = spec.with_reference(mean, std)
+    spec = calibrate_spec(field, N, dict(cfg, calib_maps=8))
     one = [("fid", tuple(spectra.TH0), None)]
     _batch((field, N, cfg, one, spec, 0, n, 1))  # warm-up (FFT plans, caches)
     t = time.time()
@@ -155,3 +161,38 @@ def analyze_cell(field, N, run, cfg, B=300, seed=7):
                 row[f"{m}_lo"], row[f"{m}_hi"] = lo, hi
             rows.append(row)
     return pd.DataFrame(rows), boots
+
+
+def _prior_batch(args):
+    field, N, cfg, thetas, spec, index, seed_tag = args
+    grid = fields.Grid(N, N * cfg["pixel"])
+    kmag, w_full, _ = fields._rlayout(N, grid.L)
+    rng = np.random.default_rng([cfg["seed"], N, seed_tag, index])
+    Zk = fields.white_noise_ft(rng, len(thetas), grid)
+    lnk = np.log(np.where(kmag > 0, kmag, 1.0))
+    P = np.exp(thetas[:, 0, None, None] - thetas[:, 1, None, None] * lnk[None])
+    P[:, kmag == 0] = 0.0
+    if cfg.get("field_kmin") is not None:
+        P[:, kmag < cfg["field_kmin"] * (1 - 1e-9)] = 0.0
+    xk = Zk * np.sqrt(P * N**2 / grid.L**2)
+    if field == "lognormal":
+        s2 = (w_full[None] * P).sum((1, 2)) / grid.L**2
+        x = fields.lognormal_from_gaussian(sfft.irfft2(xk, s=(N, N)), s2[:, None, None])
+        xk = sfft.rfft2(x)
+    return index, summaries.summarize(xk, grid, spec)
+
+
+def prior_summaries(field, N, cfg, thetas, tag, workers=1):
+    """Summaries of one map simulated at each row of `thetas` (n, 2) = (ln A, n), batches of cfg['batch'] maps. Seeds are
+    [seed, N, tag, batch index], so thetas equal to the fiducial reproduce `run_cell(..., seed_tag=tag)` exactly."""
+    thetas = np.asarray(thetas, dtype=float)
+    spec = make_spec(N, cfg)
+    b = cfg["batch"]
+    tasks = [(field, N, cfg, thetas[i:i + b], spec, i // b, tag) for i in range(0, len(thetas), b)]
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            res = list(ex.map(_prior_batch, tasks))
+    else:
+        res = [_prior_batch(t) for t in tasks]
+    res.sort(key=lambda r: r[0])
+    return {k: np.concatenate([r[1][k] for r in res]) for k in SUMMARY_NAMES}

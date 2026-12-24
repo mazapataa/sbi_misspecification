@@ -101,6 +101,8 @@ print(cut.pivot(index="profile", columns="N", values="kmax_rule_med").reindex(na
 # %% [markdown]
 # ## A1: the null rejection rate of the goodness-of-fit rule (decision F)
 #
+# **Superseded on 24 Dec 2026:** the χ²(j − 2) reference shown here was replaced by a Monte Carlo null (notebook 03, "Monte Carlo GoF null"). This section is kept as the record of why.
+#
 # Under A1 the per-test rejection rate must lie within 0.05 ± 3 binomial standard errors at each area. With R = 2,000 the band is ±0.0146 (`tests/test_checks.py`; the N = 512 case is a strict xfail, see below). Each point is one scale cut j = 3 … B.
 
 # %%

@@ -51,7 +51,7 @@ def main():
         df, boots = simulate.analyze_cell(field, N, run, cfg, B=cfg["bootstrap"]["B"], seed=cfg["bootstrap"]["seed"])
         arrays = dict(run["arrays"], edges=run["edges"], **{f"boot_{k}": v for k, v in boots.items()})
         out = io.save_run(root, cfg["experiment"], cell_cfg, cfg["seed"], arrays=arrays, table=df, wall_time=time.time() - t0,
-                          extra_meta={"settings": run["settings"], "peak_reference": run["ref"], "sim_time_s": run["wall_time_s"],
+                          extra_meta={"settings": run["settings"], "peak_reference": run["ref"], "nu_edges": run["nu_edges"], "sim_time_s": run["wall_time_s"],
                                       "workers": workers})
         (out / "log.txt").write_text(f"{field} N={N}: simulate {t1 - t0 - (time.time() - t1):.1f} s, analyse {time.time() - t1:.1f} s\n")
         print(f"done {field} N={N}: sim {run['wall_time_s']:.0f} s, analysis {time.time() - t1:.0f} s -> {out.name}", flush=True)

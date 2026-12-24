@@ -1,0 +1,22 @@
+# The M2 physical scan (area-dependent 2 k_f cutoff) re-run with quantile peak binning, so that the area decomposition
+# gamma^2(physical) / gamma^2(controlled) compares like with like for the peaks summary. PS and wavelet l1 are identical to wp1.
+experiment: wp1pq
+seed: 20261224
+pixel: 0.4
+kmax: 5.0
+areas: [64, 128, 256, 512]
+fields: [gaussian, lognormal]
+n_sims: 2000
+batch: 8
+calib_maps: 64
+h: [0.05, 0.05]
+half_step_check_max_N: 128
+profiles: [S1, S2, S3, S4, S5, T1, O1]
+amplitude: 1.0
+summaries:
+  ps: {n_bins: 20, min_modes: 8}
+  sigmas_pix: [1, 2, 4, 8, 16]
+  peaks_binning: quantile
+  peak_probs: [0.05, 0.15, 0.3, 0.5, 0.7, 0.85, 0.95]
+bootstrap: {B: 300, seed: 7}
+workers: 8
