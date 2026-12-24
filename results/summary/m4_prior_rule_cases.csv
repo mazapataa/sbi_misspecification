@@ -1,0 +1,9 @@
+field,N,summary,cases,included,excluded
+gaussian,64,l1,175,175,0
+gaussian,64,ps,175,175,0
+gaussian,128,l1,175,175,0
+gaussian,128,ps,175,175,0
+lognormal,64,l1,175,67,108
+lognormal,64,ps,175,64,111
+lognormal,128,l1,175,171,4
+lognormal,128,ps,175,169,6

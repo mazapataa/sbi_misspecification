@@ -25,6 +25,19 @@ def wp1(out, experiment):
     return df, boots, profiles
 
 
+def m4(out):
+    from msbi import wp2
+    t, _ = wp2.load_m4(ROOT / "results")
+    cases = t[(t.K == 25) & (t.method == "infl_a")].drop_duplicates(wp2.CASE)
+    cases.groupby(["field", "N", "summary"]).agg(cases=("included", "size"), included=("included", "sum")).assign(
+        excluded=lambda d: d.cases - d.included).reset_index().to_csv(out / "m4_prior_rule_cases.csv", index=False)
+    wp2.median_error_table(t).round(4).to_csv(out / "m4_median_error.csv", index=False)
+    wp2.sign_table(t).round(4).to_csv(out / "m4_sign_agreement.csv", index=False)
+    pd.concat([wp2.flag_table(t, which=w).assign(map=w) for w in ("a", "b")]).round(4).to_csv(out / "m4_flag.csv", index=False)
+    pd.DataFrame([wp2.paired_difference(t, a, b, K) for K in (1, 5, 25) for a in ("infl_a", "infl_b") for b in ("direct", "fisher")]
+                 ).round(4).to_csv(out / "m4_paired_difference.csv", index=False)
+
+
 if __name__ == "__main__":
     out = ROOT / "results" / "summary"
     out.mkdir(parents=True, exist_ok=True)
@@ -38,4 +51,6 @@ if __name__ == "__main__":
             evidence.dp1_mc_table(ctrl[0] if exp == "wp1c" else phys[0], exp).round(4).to_csv(out / f"{exp}_dp1_mc.csv", index=False)
         except KeyError as e:
             print("MC null missing for", e)
+    if list((ROOT / "results" / "wp2inf").glob("*/meta.json")):
+        m4(out)
     print("wrote", sorted(p.name for p in out.glob("*.csv")))

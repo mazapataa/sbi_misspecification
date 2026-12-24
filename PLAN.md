@@ -102,28 +102,30 @@ Decisions made while implementing (24 Dec 2026; the plan did not specify them, c
 
 ### M3 close-out and M4 preconditions (decided 25 Dec 2026; CLAUDE.md §3c)
 
-- [ ] Notebook 03: b_k(N), b_k/√n_modes and λ/n_modes (normalized to N = 64) for both scans and field types, one table saying which component drives the γ² ratio; the super-√A wording only if the physical scan's b_k/√n_modes rises with N and the controlled one stays flat.
-- [ ] Direct power check for DP1: each S1–S5 profile scaled to exact max_k |b_k| = 0.3, 2,000 maps per field type and N, rejection rate of the Monte Carlo-calibrated test (the diagonal rule statistic, and the Mahalanobis statistic behind the λ_β table). Reported next to the λ-based table.
-- [ ] Prior widened to ln A ∈ [−1, 1], n ∈ [1, 3]; M4 θ0 drawn from ln A ∈ [−0.3, 0.3], n ∈ [1.7, 2.3]; rule: θ† ± 4 posterior s.d. inside the prior (excluded cases counted and reported). Shifts recomputed exactly on the lattice first. The 24 NPEs retrained.
-- [ ] 3-seed mixture ensembles; 5,000 fresh prior-drawn simulations per configuration; each within ±0.02 of nominal at 68% and 95%, pooled offset within ±0.01; otherwise the offset is a recorded baseline (no variance inflation).
-- [ ] Judge calibration from now on by the ensemble criterion, not the per-NPE ±0.03 test.
+- [x] Notebook 03: b_k(N), b_k/√n_modes and λ/n_modes (normalized to N = 64) for both scans and field types, one table saying which component drives the γ² ratio; the super-√A wording only if the physical scan's b_k/√n_modes rises with N and the controlled one stays flat.
+- [x] Direct power check for DP1: each S1–S5 profile scaled to exact max_k |b_k| = 0.3, 2,000 maps per field type and N, rejection rate of the Monte Carlo-calibrated test (the diagonal rule statistic, and the Mahalanobis statistic behind the λ_β table). Reported next to the λ-based table.
+- [x] Prior widened to ln A ∈ [−1, 1], n ∈ [1, 3]; M4 θ0 drawn from ln A ∈ [−0.3, 0.3], n ∈ [1.7, 2.3]; rule: θ† ± 4 posterior s.d. inside the prior (excluded cases counted and reported). Shifts recomputed exactly on the lattice first. The 24 NPEs retrained.
+- [x] 3-seed mixture ensembles; 5,000 fresh prior-drawn simulations per configuration; each within ±0.02 of nominal at 68% and 95%, pooled offset within ±0.01; otherwise the offset is a recorded baseline (no variance inflation).
+- [x] Judge calibration from now on by the ensemble criterion, not the per-NPE ±0.03 test.
 
 ### M4: WP2 influence maps on summaries (days 8–10)
 
-- [ ] `influence.py`:
+Status (25 Dec 2026): built and run on the 3-seed NPE ensembles (wide prior); **stopped at DP2** with the evidence in notebook 05 (the branch is not chosen). 1,400 cases (8 cells × 175), 1,171 included by the pre-registered prior rule, 229 excluded and kept in the table (lognormal N = 64: 108–111 of 175 per summary). The run takes about 7 min on 4 processes (dry run: 33 s per θ0 and cell). The negative control (A1 template) is trivially zero under common-seed pairing and was not run in an unpaired noise-floor version. Run-to-run variation: posterior sampling inside the run is not seeded, so repeated runs differ in the third decimal.
+
+- [x] `influence.py`:
   - (a) the covariance estimator from 512 forward simulations at posterior samples (whitening by C^{-1/2});
   - (b) the finite-difference Jacobian of the posterior mean (2d evaluations × 2,000 samples);
   - template propagation b̂ = I·Δ̂_K, where Δ̂_K is the mean paired difference from K runs of the alternative simulator at θ_ref with common seeds.
-- [ ] Positive-control test: on the Gaussian testbed with the exact likelihood (no NPE), estimator (a) reproduces b_lin within 5%.
-- [ ] First-order-validity diagnostic (INFERRED from the identity in CLAUDE.md §3, tested on the Gaussian toy only):
+- [x] Positive-control test: on the Gaussian testbed with the exact likelihood (no NPE), estimator (a) reproduces b_lin within 5%.
+- [x] First-order-validity diagnostic (INFERRED from the identity in CLAUDE.md §3, tested on the Gaussian toy only):
   - Report |I·r_obs| next to each template prediction, where r_obs is the observed fit residual. It estimates the template's second-order error.
   - Flag predictions where |I·r_obs| > 0.25·|b̂|.
   - Check on S4 that the flag fires where b_lin is off by more than 3%.
   - On noisy data r_obs contains noise too: calibrate the flag on A1 (null) realizations.
-- [ ] Negative-control test: the A1 template gives |b̂| ≤ 0.05.
-- [ ] Baselines, all with the same K runs: (i) the direct posterior shift from passing the K runs through the NPE; (ii) the Fisher formula F⁻¹JᵀC⁻¹Δ̂_K; (iii) the influence map. Ground truth: the realized bias from 200 noise realizations per case, with unlimited simulation.
-- [ ] `scripts/run_wp2.py`: 7 profiles × 5 amplitudes × 5 θ0 × 2 areas × K ∈ {1, 5, 25}. Roughly 2 CPU-h.
-- [ ] `notebooks/05_wp2_influence`: the error of each method against K, broken down by summary type; the decomposition of predicted bias by scale band.
+- [ ] Negative-control test: the A1 template gives |b̂| ≤ 0.05. (Common-seed A1 template is identically zero; the unpaired version is not run.)
+- [x] Baselines, all with the same K runs: (i) the direct posterior shift from passing the K runs through the NPE; (ii) the Fisher formula F⁻¹JᵀC⁻¹Δ̂_K; (iii) the influence map. Ground truth: the realized bias from 200 noise realizations per case, with unlimited simulation.
+- [x] `scripts/run_wp2.py`: 7 profiles × 5 amplitudes × 5 θ0 × 2 areas × K ∈ {1, 5, 25}. Roughly 2 CPU-h.
+- [x] `notebooks/05_wp2_influence`: the error of each method against K, broken down by summary type; the decomposition of predicted bias by scale band.
 - **DP2 (end of week 2).** Ask the user. If the error on the Gaussian field exceeds 0.5 while the exact-likelihood control passes, the cause is amortization. Diagnose summary insufficiency (compare against the sufficient PS) and posterior approximation (compare seeds and an ensemble) before going to the CNN.
 
 ---

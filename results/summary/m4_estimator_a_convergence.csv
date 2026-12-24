@@ -1,0 +1,13 @@
+field,N,summary,n_forward,rel_diff
+gaussian,64,l1,512,0.1841
+gaussian,64,l1,4000,0.0791
+gaussian,64,l1,20000,0.0647
+gaussian,128,ps,512,0.35
+gaussian,128,ps,4000,0.2097
+gaussian,128,ps,20000,0.1574
+lognormal,128,l1,512,0.5664
+lognormal,128,l1,4000,0.5526
+lognormal,128,l1,20000,0.5959
+lognormal,128,ps,512,0.5904
+lognormal,128,ps,4000,0.3413
+lognormal,128,ps,20000,0.3749

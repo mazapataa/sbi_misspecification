@@ -1,0 +1,31 @@
+# M4: amortized influence maps on the 3-seed NPE ensembles, against the information-matched baselines.
+# Fixed-pixel geometry (physical scan). Nothing here refers to the sealed held-out family.
+experiment: wp2inf
+npe_experiment: wp2npe2         # the wide-prior NPEs; each configuration is the equal-weight mixture of its 3 seeds
+seed: 20261227
+pixel: 0.4
+kmax: 5.0
+calib_maps: 8
+h: [0.05, 0.05]                 # steps for J (Fisher baseline)
+prior: {lo: [-1.0, 1.0], hi: [1.0, 3.0]}
+theta0_box: {lo: [-0.3, 1.7], hi: [0.3, 2.3]}
+theta0_seed: 20261226            # the 5 theta0 draws (same as scripts/check_prior_rule.py)
+n_theta0: 5
+fields: [gaussian, lognormal]
+areas: [64, 128]
+summary_names: [ps, l1]
+summaries:
+  ps: {n_bins: 20, min_modes: 8}
+  sigmas_pix: [1, 2, 4, 8, 16]
+profiles: [S1, S2, S3, S4, S5, T1, O1]
+amplitudes: [0.25, 0.5, 1.0, 1.5, 2.0]
+K: [1, 5, 25]
+n_fid: 1000                      # fiducial maps (C, J, template reference)
+n_alt: 225                       # paired alternative maps per case: 200 truth realizations + 25 template runs
+n_truth: 200
+n_forward: 512                   # forward simulations at posterior samples (estimator a)
+S_truth: 400                     # posterior samples per truth realization
+S_direct: 1000                   # posterior samples per template run (direct baseline)
+rule: {sd_multiple: 4}           # case enters only if theta_dagger +- 4 posterior s.d. lies inside the prior
+processes: 4
+threads_per_process: 2
