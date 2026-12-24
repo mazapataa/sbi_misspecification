@@ -86,17 +86,19 @@ Status (23 Dec 2026): built and run; stopped at **DP1** with the evidence table.
 
 ### M3: NPE training and calibration (days 6–7)
 
+Status (24 Dec 2026): built, trained and calibrated; stopped at the end of M3. All 24 NPEs ran in about 18 min wall (4 parallel jobs, 2 threads each; ≈ 1.0 CPU-h, against the 2.2 h estimated). On the 1,000 test simulations 23 of 24 pass the ±0.03 HPD tolerance; the failure (Gaussian, N = 64, PS, seed 1: HPD68 = 0.638) is within tolerance on 5,000 fresh simulations, and a fresh 2,000-simulation set flags three other N = 64 NPEs. The NPEs are slightly overconfident in common (mean HPD68 0.66–0.67, HPD95 0.94). The acceptance box stays open (see the end of this block).
+
 Decisions made while implementing (24 Dec 2026; the plan did not specify them, change on request):
 - **Prior:** uniform box θ₀ ± 0.5, i.e. ln A ∈ [−0.5, 0.5], n ∈ [1.5, 2.5]. The linearised posterior s.d. is 0.04–0.2 at N = 64 and 128, so the posterior stays inside the box.
 - **Best fixed higher-order summary = wavelet ℓ1.** M2c does not change the M2 choice: ℓ1 beats peaks in the geometric-mean γ² on lognormal fields (0.091 against 0.050 in the physical scan, 0.027 against 0.016 in the controlled scan; 18 of 20 and 11 of 20 cells) and gives the tighter posterior on both parameters for Gaussian fields; on lognormal fields the (ln A, n) volume is about equal (peaks are tighter on n, looser on ln A). It also has 4 numbers and needs no quantile calibration.
 - **Inputs** are log(summary), z-scored by the flow. **Seeds:** a seed fixes the network initialisation and the 5×10⁴ training simulations; the 1,000 test simulations are the same for every seed and summary.
 - **Acceptance** uses HPD coverage at 68% and 95% (±0.03). The Monte Carlo s.e. with 1,000 tests is 0.0148 and 0.0069, so ±0.03 is 2.0 and 4.3 s.e.: a few 68% failures are expected by chance even for perfect NPEs. TARP and SBC are reported alongside.
 
-- [ ] `npe.py`: train an sbi NPE (MAF or NSF) on summaries; batch posterior sampling; posterior mean and standard deviation; SBC ranks and TARP-style coverage at 68% and 95% on 1,000 held-in test simulations.
-- [ ] `scripts/train_npe.py` with `configs/wp2_npe_*.yaml`: summaries {PS, best HOS} × fields {Gaussian, lognormal} × areas {64², 128²} × 3 seeds, with 5×10⁴ simulations and early stopping. That is about 24 trainings × ~8 min ≈ 3–4 CPU-h; run it in the background.
-- [ ] Test `test_npe_smoke.py`: on the M0 smoke-test toy (box prior [−3, 3]², x = θ + 0.3·noise), training runs to convergence with no 30-epoch cap. The posterior mean must be within 0.05 of the analytic value, and the s.d. within 10% of 0.30. The M0 smoke test, capped at 30 epochs, gave 0.261, which is 13% low. Also check 68% and 95% coverage within ±0.03 on 1,000 test simulations. This turns the M0 under-dispersion into a pass/fail check.
-- [ ] `notebooks/04_npe_calibration`: load the runs and show coverage curves and SBC histograms. Flag any run with coverage error above ±0.03.
-- **Acceptance:** every NPE used downstream passes the coverage tolerance. Otherwise retrain, or use an ensemble of seeds.
+- [x] `npe.py`: train an sbi NPE (MAF or NSF) on summaries; batch posterior sampling; posterior mean and standard deviation; SBC ranks and TARP-style coverage at 68% and 95% on 1,000 held-in test simulations.
+- [x] `scripts/train_npe.py` with `configs/wp2_npe_*.yaml`: summaries {PS, best HOS} × fields {Gaussian, lognormal} × areas {64², 128²} × 3 seeds, with 5×10⁴ simulations and early stopping. That is about 24 trainings × ~8 min ≈ 3–4 CPU-h; run it in the background.
+- [x] Test `test_npe_smoke.py`: on the M0 smoke-test toy (box prior [−3, 3]², x = θ + 0.3·noise), training runs to convergence with no 30-epoch cap. The posterior mean must be within 0.05 of the analytic value, and the s.d. within 10% of 0.30. The M0 smoke test, capped at 30 epochs, gave 0.261, which is 13% low. Also check 68% and 95% coverage within ±0.03 on 1,000 test simulations. This turns the M0 under-dispersion into a pass/fail check.
+- [x] `notebooks/04_npe_calibration`: load the runs and show coverage curves and SBC histograms. Flag any run with coverage error above ±0.03.
+- **Acceptance:** every NPE used downstream passes the coverage tolerance. Otherwise retrain, or use an ensemble of seeds. **Open:** per-NPE failures are not reproducible across test sets, but the common slight overconfidence is; the remedy not yet applied is the 3-seed ensemble (to be tested on a fresh test set before M4 relies on it).
 
 ### M4: WP2 influence maps on summaries (days 8–10)
 
@@ -170,7 +172,7 @@ Decisions made while implementing (24 Dec 2026; the plan did not specify them, c
 | Item | Linux 4-vCPU plan | Apple M5 |
 |---|---|---|
 | NPE training, each | ≈ 8 min | ≈ 5.4 min |
-| M3: 24 summary-NPE trainings | ≈ 3.2 h | ≈ 2.2 h |
+| M3: 24 summary-NPE trainings | ≈ 3.2 h | ≈ 2.2 h estimated; measured ≈ 1.0 CPU-h (18 min wall, 4 parallel jobs) |
 | CNN training, each (2.5×10⁶ passes) | ≈ 49 min | ≈ 93 min CPU, or ≈ 5.6 min MPS |
 | M5: 3 CNN seeds | ≈ 2.5 h | ≈ 4.6 h CPU, or ≈ 0.3 h MPS |
 | M4 influence maps | ≈ 2 h | ≈ 1.3 h |
