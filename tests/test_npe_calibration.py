@@ -101,3 +101,43 @@ def test_prior_summaries_respond_to_theta():
     slope = np.polyfit(th[:, 1], y, 1)[0]
     assert abs(slope + np.log(gb.kc[-1] / gb.kc[0])) < 0.5  # analytic: d ln(P_hi / P_lo) / dn = -ln(k_hi / k_lo)
     assert s["ps"].shape[0] == n and s["l1"].shape == (n, 4)
+
+
+# ---- the 3-seed mixture ensemble ----
+class ShiftedPosterior(GaussianPosterior):
+    """N(x + shift, sd^2): a member that disagrees with the others."""
+    def __init__(self, shift, seed=0):
+        super().__init__(seed=seed)
+        self.shift = shift
+
+    def sample_batched(self, sample_shape, x, **kw):
+        return super().sample_batched(sample_shape, x + self.shift, **kw)
+
+    def log_prob_batched(self, theta, x, **kw):
+        return super().log_prob_batched(theta, x + self.shift, **kw)
+
+
+def test_ensemble_shapes_and_mixture_density():
+    members = [ShiftedPosterior(torch.tensor([d, 0.0]), seed=i) for i, d in enumerate((-0.3, 0.0, 0.3))]
+    ens = npe.EnsemblePosterior(members)
+    x = torch.zeros(4, 2)
+    s = ens.sample_batched((1000,), x=x)
+    assert s.shape == (1000, 4, 2)
+    assert abs(float(s[..., 0].mean())) < 0.03 and float(s[..., 0].std()) > SD * 1.15  # mixture wider than a member
+    th = torch.randn(7, 4, 2)
+    lp = ens.log_prob_batched(th, x)
+    ref = torch.logsumexp(torch.stack([m.log_prob_batched(th, x) for m in members]), 0) - np.log(3)
+    torch.testing.assert_close(lp, ref)
+
+
+def test_ensemble_of_identical_members_is_one_member():
+    ens = npe.EnsemblePosterior([GaussianPosterior(seed=s) for s in range(3)])
+    c = run(ens)
+    for lev in (0.68, 0.95):
+        assert abs(npe.coverage(c["f_hpd"], lev) - lev) < 3 * np.sqrt(lev * (1 - lev) / 1000)
+
+
+def test_ensemble_sample_sizes_split_evenly():
+    ens = npe.EnsemblePosterior([GaussianPosterior(seed=s) for s in range(3)])
+    assert ens.sample_batched((1000,), x=torch.zeros(2, 2)).shape[0] == 1000
+    assert ens.sample_batched((10,), x=torch.zeros(2, 2)).shape[0] == 10

@@ -89,3 +89,27 @@ def coverage_report(f_hpd, f_tarp, n_test, tol=0.03, levels=(0.68, 0.95)):
     rep["fail"] = bool(any(abs(rep[f"hpd{int(round(100 * l))}"] - l) > tol for l in levels))
     rep["fail_tarp"] = bool(any(abs(rep[f"tarp{int(round(100 * l))}"] - l) > tol for l in levels))
     return rep
+
+
+class EnsemblePosterior:
+    """Equal-weight mixture of member posteriors (the 3 seeds of one configuration).
+
+    Samples are split evenly between the members; the mixture log-density is logsumexp of the members' (unnormalised) densities
+    minus log k. With the prior wide compared with the posteriors, the truncation mass is ~1 for every member."""
+
+    def __init__(self, members):
+        self.members = list(members)
+
+    def sample_batched(self, sample_shape, x, **kw):
+        S, k = int(sample_shape[0]), len(self.members)
+        sizes = [S // k + (i < S % k) for i in range(k)]
+        return torch.cat([m.sample_batched((n,), x=x, **kw) for m, n in zip(self.members, sizes) if n > 0], dim=0)
+
+    def log_prob_batched(self, theta, x, **kw):
+        lp = torch.stack([m.log_prob_batched(theta, x, **kw) for m in self.members])
+        return torch.logsumexp(lp, dim=0) - float(np.log(len(self.members)))
+
+
+def load_posterior(run_dir, prior):
+    from sbi.inference.posteriors import DirectPosterior
+    return DirectPosterior(posterior_estimator=torch.load(run_dir / "model.pt", weights_only=False), prior=prior)

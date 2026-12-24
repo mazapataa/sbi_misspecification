@@ -100,6 +100,14 @@ Decisions made while implementing (24 Dec 2026; the plan did not specify them, c
 - [x] `notebooks/04_npe_calibration`: load the runs and show coverage curves and SBC histograms. Flag any run with coverage error above ±0.03.
 - **Acceptance:** every NPE used downstream passes the coverage tolerance. Otherwise retrain, or use an ensemble of seeds. **Open:** per-NPE failures are not reproducible across test sets, but the common slight overconfidence is; the remedy not yet applied is the 3-seed ensemble (to be tested on a fresh test set before M4 relies on it).
 
+### M3 close-out and M4 preconditions (decided 25 Dec 2026; CLAUDE.md §3c)
+
+- [ ] Notebook 03: b_k(N), b_k/√n_modes and λ/n_modes (normalized to N = 64) for both scans and field types, one table saying which component drives the γ² ratio; the super-√A wording only if the physical scan's b_k/√n_modes rises with N and the controlled one stays flat.
+- [ ] Direct power check for DP1: each S1–S5 profile scaled to exact max_k |b_k| = 0.3, 2,000 maps per field type and N, rejection rate of the Monte Carlo-calibrated test (the diagonal rule statistic, and the Mahalanobis statistic behind the λ_β table). Reported next to the λ-based table.
+- [ ] Prior widened to ln A ∈ [−1, 1], n ∈ [1, 3]; M4 θ0 drawn from ln A ∈ [−0.3, 0.3], n ∈ [1.7, 2.3]; rule: θ† ± 4 posterior s.d. inside the prior (excluded cases counted and reported). Shifts recomputed exactly on the lattice first. The 24 NPEs retrained.
+- [ ] 3-seed mixture ensembles; 5,000 fresh prior-drawn simulations per configuration; each within ±0.02 of nominal at 68% and 95%, pooled offset within ±0.01; otherwise the offset is a recorded baseline (no variance inflation).
+- [ ] Judge calibration from now on by the ensemble criterion, not the per-NPE ±0.03 test.
+
 ### M4: WP2 influence maps on summaries (days 8–10)
 
 - [ ] `influence.py`:

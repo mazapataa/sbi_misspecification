@@ -170,3 +170,51 @@ def dp1_mc_table(df, experiment="wp1", null_experiment="gofnull", root=ROOT / "r
                              req130_chi2=chi[0.5] / b_tol**2, req280_chi2=chi[0.9] / b_tol**2,
                              hi_over_req130_mc=p.gamma2_hi / (lam[0.5] / b_tol**2)))
     return pd.DataFrame(rows).sort_values(["field", "summary", "N"]).reset_index(drop=True)
+
+
+def area_scaling_table(df, n_modes, summaries=("ps", "l1"), profiles=BARYON_LIKE):
+    """Which component drives the area dependence of gamma^2 = lambda / b^2 = (lambda/n) / (b^2/n).
+
+    Per (field, summary, profile, N): b = max_k |b_k|, b/sqrt(n) and lambda/n normalised to the smallest N, the gamma^2 ratio
+    to the smallest N (identically lambda/n ratio over (b/sqrt(n))^2 ratio), and the `driver`: 'lambda' if |ln(lambda/n ratio)|
+    exceeds |2 ln(b/sqrt(n) ratio)|, else 'b'. n_modes maps N to the number of independent modes in the analysis range."""
+    rows = []
+    sel = df[df.summary.isin(summaries) & df.profile.isin(profiles)]
+    for (f, s, p), g in sel.groupby(["field", "summary", "profile"]):
+        g = g.sort_values("N")
+        b = np.maximum(g.b_lnA.abs(), g.b_n.abs()).to_numpy()
+        n = np.array([n_modes[N] for N in g.N])
+        br, lr = b / np.sqrt(n), g.lam.to_numpy() / n
+        br, lr = br / br[0], lr / lr[0]
+        for i, N in enumerate(g.N):
+            rows.append(dict(field=f, summary=s, profile=p, N=int(N), b=b[i], b_over_sqrtn=br[i], lam_over_n=lr[i],
+                             gamma2_ratio=g.gamma2.iloc[i] / g.gamma2.iloc[0],
+                             driver="lambda" if abs(np.log(lr[i])) > abs(2 * np.log(br[i])) else "b"))
+    return pd.DataFrame(rows)
+
+
+def gls_quadratic_form(J, Cinv):
+    """Q = C^-1 - C^-1 J (J^T C^-1 J)^-1 J^T C^-1: the linearised goodness-of-fit form with the fitted parameters projected out."""
+    return Cinv - Cinv @ J @ np.linalg.solve(J.T @ Cinv @ J, J.T @ Cinv)
+
+
+def gls_statistic(s, mu0, Q):
+    r = np.asarray(s) - mu0
+    return np.einsum("ni,ij,nj->n", r, Q, r)
+
+
+def amplitude_for_bias(profile_name, modes, target=0.3, L=None, kmax=5.0):
+    """Amplitude multiplier m such that the exact max_k |b_k| of the profile (per-mode lattice, pseudo-true) equals `target`."""
+    from scipy import optimize
+    from msbi import discrepancy
+
+    def b(m):
+        prof = discrepancy.make_o1(L, kmax, "S5", m, bins=modes) if profile_name == "O1" else discrepancy.get(profile_name, m)
+        return float(np.abs(geometry.analyze(prof, modes).b_exact).max()) - target
+    hi = 1.0
+    with np.errstate(invalid="ignore"):  # a suppression profile is only defined while 1 - m f S2 > 0
+        while np.isfinite(b(hi)) and b(hi) < 0:
+            hi *= 1.5
+    if not np.isfinite(b(hi)):
+        raise ValueError(f"max |b| = {target} is not reachable by scaling {profile_name}")
+    return optimize.brentq(b, 1e-4, hi, xtol=1e-10)

@@ -1,0 +1,33 @@
+field,N,summary,prior,theta0,sd_lnA,sd_n,violations,cases
+gaussian,128,ps,old (+-0.5),5 draws,0.051,0.042,18,175
+gaussian,128,ps,old (+-0.5),worst corners,0.051,0.042,103,140
+gaussian,128,ps,wide,5 draws,0.051,0.042,0,175
+gaussian,128,ps,wide,worst corners,0.051,0.042,0,140
+gaussian,128,l1,old (+-0.5),5 draws,0.0545,0.0611,76,175
+gaussian,128,l1,old (+-0.5),worst corners,0.0545,0.0611,135,140
+gaussian,128,l1,wide,5 draws,0.0545,0.0611,0,175
+gaussian,128,l1,wide,worst corners,0.0545,0.0611,0,140
+gaussian,64,ps,old (+-0.5),5 draws,0.1061,0.088,164,175
+gaussian,64,ps,old (+-0.5),worst corners,0.1061,0.088,140,140
+gaussian,64,ps,wide,5 draws,0.1061,0.088,0,175
+gaussian,64,ps,wide,worst corners,0.1061,0.088,2,140
+gaussian,64,l1,old (+-0.5),5 draws,0.1075,0.1243,175,175
+gaussian,64,l1,old (+-0.5),worst corners,0.1075,0.1243,140,140
+gaussian,64,l1,wide,5 draws,0.1075,0.1243,1,175
+gaussian,64,l1,wide,worst corners,0.1075,0.1243,6,140
+lognormal,128,ps,old (+-0.5),5 draws,0.1485,0.0788,175,175
+lognormal,128,ps,old (+-0.5),worst corners,0.1485,0.0788,140,140
+lognormal,128,ps,wide,5 draws,0.1485,0.0788,2,175
+lognormal,128,ps,wide,worst corners,0.1485,0.0788,8,140
+lognormal,128,l1,old (+-0.5),5 draws,0.1242,0.0702,175,175
+lognormal,128,l1,old (+-0.5),worst corners,0.1242,0.0702,140,140
+lognormal,128,l1,wide,5 draws,0.1242,0.0702,1,175
+lognormal,128,l1,wide,worst corners,0.1242,0.0702,2,140
+lognormal,64,ps,old (+-0.5),5 draws,0.2032,0.1346,175,175
+lognormal,64,ps,old (+-0.5),worst corners,0.2032,0.1346,140,140
+lognormal,64,ps,wide,5 draws,0.2032,0.1346,69,175
+lognormal,64,ps,wide,worst corners,0.2032,0.1346,132,140
+lognormal,64,l1,old (+-0.5),5 draws,0.1899,0.1359,175,175
+lognormal,64,l1,old (+-0.5),worst corners,0.1899,0.1359,140,140
+lognormal,64,l1,wide,5 draws,0.1899,0.1359,39,175
+lognormal,64,l1,wide,worst corners,0.1899,0.1359,127,140

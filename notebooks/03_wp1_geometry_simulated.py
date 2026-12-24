@@ -253,3 +253,43 @@ for exp, label in (("wp1", "physical scan (the DP1 table)"), ("wp1c", "controlle
     print(mc[["field", "summary", "N", "profile", "d_eff", "gamma2", "gamma2_hi", "req130_chi2", "req130_mc", "req280_chi2", "req280_mc", "hi_over_req130_mc"]].round(3).to_string(index=False))
     print(f"=> cells with γ² upper limit ≥ the Monte Carlo requirement for power 0.5: {int((mc.hi_over_req130_mc >= 1).sum())} of {len(mc)}; "
           f"largest ratio {mc.hi_over_req130_mc.max():.3f} (the requirement is ≥ {mc.req130_mc.min():.0f})\n")
+
+# %% [markdown]
+# ## Which component drives the area dependence: the bias or λ? (correction of 25 Dec 2026)
+#
+# γ² = λ/b² = (λ/n)/(b²/n) can rise with N because λ rises faster than the number of modes n, or because the bias b falls relative to √n. A link to *faster-than-√area bias growth* must therefore come from the bias itself, not from γ². Below, for the physical and the controlled scans and both field types: b = max_k |b_k| (σ units), b/√n_modes and λ/n_modes normalized to N = 64, the γ² ratio (identically (λ/n ratio)/(b/√n ratio)²), and the driver of the γ² change. n_modes is the number of independent modes of the analysis range (lattice counts); simulated first-order geometry from the WP1 runs.
+
+# %%
+nm_phys = {N: spectra.lattice(N, N * spectra.PIXEL).mu.sum() for N in (64, 128, 256, 512)}
+nm_ctrl = {N: spectra.lattice(N, N * spectra.PIXEL, kmin=0.49).mu.sum() for N in (64, 128, 256, 512)}
+sc = pd.concat([evidence.area_scaling_table(df, nm_phys).assign(scan="physical"), evidence.area_scaling_table(dfc, nm_ctrl).assign(scan="controlled")])
+for summ in ("ps", "l1"):
+    t = sc[(sc.summary == summ) & (sc.N == 512)].pivot_table(index=["field", "profile"], columns="scan", values=["b_over_sqrtn", "lam_over_n", "gamma2_ratio"])
+    d = sc[(sc.summary == summ) & (sc.N == 512)].pivot_table(index=["field", "profile"], columns="scan", values="driver", aggfunc="first")
+    out = t.round(2).copy(); out[("driver", "physical")] = d["physical"]; out[("driver", "controlled")] = d["controlled"]
+    print(f"{summ}, N = 512 relative to N = 64"); print(out.to_string()); print()
+
+# %% [markdown]
+# **Reading (INFERRED, computed).** The statement below is made by the code from the numbers above, with the criteria fixed here: the physical b/√n "rises" if its median over S1–S5 at N = 512 is ≥ 1.25 and the controlled one is "flat" if it lies within 0.85–1.15.
+
+# %%
+for field in ("lognormal", "gaussian"):
+    for summ in ("ps", "l1"):
+        g = sc[(sc.field == field) & (sc.summary == summ) & (sc.N == 512)]
+        mp, mc = g[g.scan == "physical"].b_over_sqrtn.median(), g[g.scan == "controlled"].b_over_sqrtn.median()
+        ok = mp >= 1.25 and 0.85 <= mc <= 1.15
+        print(f"{field:9s} {summ:3s}: median b/√n at N = 512 (rel. to 64): physical {mp:.2f}, controlled {mc:.2f} -> "
+              f"{'super-√A pattern present (toy mechanism may be stated, SPECULATIVE)' if ok else 'pattern NOT present: no super-√A claim'}")
+
+# %% [markdown]
+# ## Direct power check at the bias tolerance (decision of 25 Dec 2026)
+#
+# Which statistic is calibrated by what (CLAUDE.md §3c): the A1/GoF **rule** is the diagonal Pearson statistic Σ n_b(P̂_b/μ_b(θ̂) − 1)² on the binned PS with a Whittle fit (Monte Carlo null per scale cut); the **λ_β table** above calibrates the linearised **Mahalanobis** χ² with the simulated C, for each summary. They are different tests, so the λ → power mapping behind the 52–377 requirements is not exactly the rule we run, and this direct check is reported next to the λ-based table.
+# For each S1–S5 profile, field type and N the amplitude is scaled so that the exact (per-mode lattice, pseudo-true) max_k |b_k| = 0.3, 2,000 maps are simulated, and the rejection rate of each Monte Carlo-calibrated test is recorded. If the tolerance is undetectable the rates are close to α = 0.05 (s.e. of a rate 0.0049).
+
+# %%
+pw = pd.read_csv(root / "results" / "summary" / "wp1_power_at_tolerance.csv")
+cols = ["power_rule_ps", "power_mahal_ps", "power_mahal_peaks", "power_mahal_l1"]
+print(pw.groupby(["field", "N"])[cols].agg(["min", "max"]).round(3).to_string())
+print(f"\nall {len(pw)} cells: " + "; ".join(f"{c.replace('power_', '')} {pw[c].min():.3f}–{pw[c].max():.3f} (mean {pw[c].mean():.3f})" for c in cols))
+print("cells above 0.10 (power clearly above alpha):", int((pw[cols] > 0.10).any(axis=1).sum()), "of", len(pw))

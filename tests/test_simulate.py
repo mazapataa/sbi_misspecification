@@ -67,3 +67,11 @@ def test_analyze_cell_columns():
     assert {"field", "N", "summary", "profile", "d_eff", "gamma2", "gamma2_lo", "gamma2_hi", "gamma2_M", "lam",
             "b_lnA", "b_n", "gamma2_h2"} <= set(df.columns)
     assert set(df.summary) == {"ps", "peaks", "l1"} and set(df.profile) == {"S1", "S4", "T1", "O1"}
+
+
+def test_setting_amplitude_override_matches_a_global_amplitude():
+    a = simulate.run_cell("gaussian", 32, dict(CFG, amplitude=2.0), workers=1, settings=[("x", tuple(spectra.TH0), "S1")])
+    b = simulate.run_cell("gaussian", 32, CFG, workers=1, settings=[("x", tuple(spectra.TH0), "S1", 2.0)])
+    np.testing.assert_array_equal(a["arrays"]["ps"], b["arrays"]["ps"])
+    c = simulate.run_cell("gaussian", 32, CFG, workers=1, settings=[("x", tuple(spectra.TH0), "S1", 0.5)])
+    assert not np.allclose(a["arrays"]["ps"], c["arrays"]["ps"])

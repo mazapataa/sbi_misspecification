@@ -59,3 +59,18 @@ def test_area_dependence_ratio():
     t = evidence.area_dependence(df, fake_boots(df), PROFILES, "lognormal")
     assert np.allclose(t.ratio, 1.2 / 1.1)  # gamma^2 scales as (1 + 0.1 N / 64): N = 128 over N = 64
     assert (t.argmax_N == 128).all() and (t.argmin_N == 64).all()
+
+
+def test_area_scaling_table_identity_and_driver():
+    rows = []
+    for N, n in ((64, 100), (128, 400)):
+        for p in ("S1", "S2"):
+            b = 0.1 * np.sqrt(n) * (1.5 if (p == "S2" and N == 128) else 1.0)   # S2: b grows faster than sqrt(n)
+            lam = 0.05 * n * (1.0 if p == "S2" else 2.0 if N == 128 else 1.0)    # S1: lambda grows faster than n
+            rows.append(dict(field="lognormal", summary="ps", profile=p, N=N, b_lnA=b, b_n=0.5 * b, lam=lam, gamma2=lam / b**2))
+    t = evidence.area_scaling_table(pd.DataFrame(rows), {64: 100, 128: 400})
+    r = t[t.N == 128].set_index("profile")
+    for p in ("S1", "S2"):  # gamma^2 ratio = (lambda/n ratio) / (b/sqrt(n) ratio)^2, exactly
+        assert r.loc[p, "gamma2_ratio"] == pytest.approx(r.loc[p, "lam_over_n"] / r.loc[p, "b_over_sqrtn"] ** 2)
+    assert r.loc["S1", "driver"] == "lambda" and r.loc["S2", "driver"] == "b"
+    assert (t[t.N == 64].b_over_sqrtn == 1).all()

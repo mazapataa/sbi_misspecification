@@ -68,8 +68,8 @@ def _batch(args):
     rng = np.random.default_rng([cfg["seed"], N, seed_tag, index])
     Zk = fields.white_noise_ft(rng, n, grid)
     out = {}
-    for name, theta, prof in settings:
-        P = _spectrum(theta, _profile(prof, N, cfg["pixel"], cfg["kmax"], cfg["amplitude"], cfg.get("analysis_kmin")),
+    for name, theta, prof, *amp in settings:  # an optional 4th element sets the profile amplitude for that setting
+        P = _spectrum(theta, _profile(prof, N, cfg["pixel"], cfg["kmax"], amp[0] if amp else cfg["amplitude"], cfg.get("analysis_kmin")),
                       cfg.get("field_kmin"))
         xk = Zk * fields._amp(P, grid)
         if field == "lognormal":
