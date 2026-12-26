@@ -1,0 +1,5 @@
+a,b,mean_shift_over_sd_mean,mean_shift_over_sd_p95,hpd68_a,hpd68_b,hpd95_a,hpd95_b,sd_ratio,pass
+cpu_seed0,cpu_seed1,0.5219,1.3337,0.7645,0.7215,0.9715,0.9655,0.9989,False
+cpu_seed1,cpu_seed2,0.638,1.4629,0.7215,0.715,0.9655,0.9565,1.0048,False
+mps_seed0,mps_seed1,0.6209,1.6088,0.725,0.7215,0.9625,0.9585,0.9735,False
+mps_seed1,mps_seed2,0.6614,1.7415,0.7215,0.738,0.9585,0.971,1.0001,False

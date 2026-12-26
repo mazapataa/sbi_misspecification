@@ -141,7 +141,7 @@ Status (25 Dec 2026): built and run on the 3-seed NPE ensembles (wide prior); **
 - [x] **Gaussian N = 128 PS over-coverage:** one time-boxed diagnostic, retrain seed 0 with twice the early-stopping patience. If HPD68 moves into 0.66–0.70, retrain all 3 seeds and rerun M4 for that cell only; otherwise accept it as a documented conservative baseline. Map (b) matched direct in that cell, so the over-coverage does not affect H2 either way.
 - **M5 starts only after the M4b tables have been shown.** (They were shown; M5 approved 27 Dec 2026.)
 - **M4b outcome, decisions (27 Dec 2026; CLAUDE.md §3e).** Headline of WP2: paired templates reach about 1–4% at K = 1 (SOURCED M4); unpaired, every method follows 1/(|b|_σ√K) and none meets 0.25 at K ≤ 5 on the band (SOURCED M4b (a)); so K ≤ 5 prediction needs paired templates, pairing and not the method being the operational condition (INFERRED); the influence map's distinct value is attribution and the paired flag, not accuracy (INFERRED). Flag v2 kept as a paired-only diagnostic, v1 dropped; use it in WP3 only where paired templates exist. Inclusion rule for new experiments: θ† ± 3σ primary, 4σ secondary (M4 keeps 4σ). Gaussian N = 128 PS over-coverage: accepted baseline.
-- [ ] **M4c** (one ladder, CPU, 1 h, pre-registered in CLAUDE.md §3e): L0, L1, L2, L2-merged on the 64² PS geometry for the (a)-versus-(b) floor (0.11–0.16 at σ_G² = 0) and the S5 control failure (6.6–6.9%).
+- [x] **M4c** (one ladder, CPU, 1 h, pre-registered in CLAUDE.md §3e; notebook 07): L0, L1, L2, L2-merged on the 64² PS geometry. **Outcome:** L0 passes at Monte Carlo level (≤ 1.1% against the exact derivative); the θ-dependent-covariance step (L1) is an artifact of a Gaussian-with-varying-variance model, while the real gamma likelihood is fine in the raw variable; in the log variable the NPEs use, the non-Gaussian shape of low-mode bins gives 4–5% (S1, S2) and 3.9% (S5), and merging to ≥ 32 modes returns it to 1.1–1.3%, bringing S5 under 5% against its own projection (against the per-mode b_lin the merged-bin S5 error is 15%: information loss, not estimator error). The ladder explains about 4–5% of the 11–16% (a)-versus-(b) floor. The hypothesis holds in part (shape yes, θ-independent covariance no).
 - **M4b outcome (26 Dec 2026; notebook 06, `results/summary/m4b_*.csv`).**
   - (a) Prediction **confirmed**: unpaired, on the 0.1–1σ band no method gets below 0.93 at K = 5 (K = 1: 2.5–2.8; K = 25: 0.59–0.62), and all four methods follow 1/(|b|√K); the A1 noise floor has per-component s.d. 0.95–1.06, 0.44–0.49 and 0.20–0.22 at K = 1, 5, 25 (= 1/√K).
   - (b) Flag v2: paired, hit 0.88–0.97 at false alarms ≤ 4.5% (rule met); unpaired, hit 0.39–0.44 at false alarms 6–10% (rule **not** met): usable only with noise-free templates, so it fails as a diagnostic in the unpaired setting. v1 is unstable (hit rate 0.14 after seeding, 0.24 before).
@@ -157,20 +157,22 @@ Status (25 Dec 2026): built and run on the 3-seed NPE ensembles (wide prior); **
 
 ### M5: WP2 CNN stage (days 11–13)
 
-- [ ] `nets.py`: a small CNN compressor (as in `reference/bench_cnn.py`, with a 16-dim output) feeding the NPE flow. The training script supports `--device`.
-- [ ] **MPS-versus-CPU calibration check first.** Train seed 0 at a reduced budget (5×10⁵ passes) on both CPU and MPS. Pass if:
+Status (27 Dec 2026): done; stopped at the end of M5 with the tables in notebook 08. **MPS-versus-CPU check failed the plan criteria** (mean shift 0.30 σ_post, HPD68 differs by 0.044), so the three seeds were trained on CPU (≈ 86 min each, 3 in parallel); the same seeds on MPS (≈ 7.6 min each) are supplementary. The failure measures model-to-model variability: same seed on the two devices differs by 0.43–0.52 σ_post, different seeds on one device by 0.52–0.66 σ_post. The CNN posteriors are conservative (HPD68 0.72–0.76; 3-seed mixture 0.865), so the M3 ensemble criteria are **not met**. **DP1 conditional does not fire** (largest γ² 0.25 over S1–S5 and N = 64…512; extrapolation beyond the 64² training area for N > 64). WP2 on the CNN summary: paired errors 1–4% (direct, Fisher, map (b)), map (a) fails (0.5), no first-order failures to test flag v2 on, unpaired K = 5 sits 1.4–2.0× above the floor.
+
+- [x] `nets.py`: a small CNN compressor (as in `reference/bench_cnn.py`, with a 16-dim output) feeding the NPE flow. The training script supports `--device`.
+- [x] **MPS-versus-CPU calibration check first.** Train seed 0 at a reduced budget (5×10⁵ passes) on both CPU and MPS. Pass if:
   - the posterior means on 200 test maps agree within 0.1 posterior s.d.;
   - 68% and 95% coverage differ by ≤ 0.03.
   
   If it fails, run the CNN stage on CPU.
-- [ ] Train on lognormal 64² maps, 5×10⁴ maps × about 50 epochs ≈ 2.5×10⁶ passes, with 3 seeds.
+- [x] Train on lognormal 64² maps, 5×10⁴ maps × about 50 epochs ≈ 2.5×10⁶ passes, with 3 seeds.
   - Compute on your machine: ≈ 5.6 min per run on MPS (≈ 93 min on CPU), so 3 seeds take ≈ 0.3 h on MPS (≈ 4.6 h on CPU).
   - MPS was measured on the CNN step with synthetic data only. Data generation and flow training add time, so budget 2× until it has been measured.
   - Store the training maps as a float32 memmap (≈ 0.8 GB), or generate them on the fly.
 - [ ] Optional, now affordable on MPS: repeat at 128² (≈ 24 min per run on MPS), to test area dependence with learned summaries.
-- [ ] Run influence maps and baselines as in M4 (about 1 CPU-h).
-- [ ] **DP1 conditional:** γ² for the CNN summary on lognormal fields, S1–S5, at all N. If any cell reaches ≥ 280, re-open M2b with that summary and tell the user.
-- [ ] Extend `notebooks/05_wp2_influence`, or add `05b_wp2_cnn`.
+- [x] Run influence maps and baselines as in M4 (about 1 CPU-h).
+- [x] **DP1 conditional:** γ² for the CNN summary on lognormal fields, S1–S5, at all N. If any cell reaches ≥ 280, re-open M2b with that summary and tell the user.
+- [x] Extend `notebooks/05_wp2_influence`, or add `05b_wp2_cnn`.
 - **Acceptance:** CNN posteriors pass coverage; results tables are saved.
 
 ### M6: WP3 regime diagnosis, analytic grid (days 13–15)

@@ -96,7 +96,7 @@ def check_eval():
     print({k: (round(float(v), 4) if isinstance(v, (float, np.floating)) else v) for k, v in row.items()})
 
 
-def compare(pairs):
+def compare(pairs, tag="mps_vs_cpu_converged"):
     """Converged runs: the same seed trained on two devices, compared on the 2,000 check simulations (means within 0.1 posterior s.d.,
     coverage within 0.03: the plan's MPS-versus-CPU criteria at the full budget). pairs: ['cpu_seed0:mps_seed0', ...]."""
     maps, th = load("check")
@@ -116,7 +116,7 @@ def compare(pairs):
                          hpd95_a=r[a][2]["hpd95"], hpd95_b=r[b][2]["hpd95"], sd_ratio=float(np.mean(r[b][1] / r[a][1]))))
         rows[-1]["pass"] = bool(rows[-1]["mean_shift_over_sd_mean"] <= 0.1 and abs(rows[-1]["hpd68_a"] - rows[-1]["hpd68_b"]) <= 0.03 and abs(rows[-1]["hpd95_a"] - rows[-1]["hpd95_b"]) <= 0.03)
         print(rows[-1], flush=True)
-    pd.DataFrame(rows).round(4).to_csv(ROOT / "results" / "summary" / "m5_mps_vs_cpu_converged.csv", index=False)
+    pd.DataFrame(rows).round(4).to_csv(ROOT / "results" / "summary" / f"m5_pairs_{tag}.csv", index=False)
 
 
 def evaluate(names, tag="cnn"):
@@ -140,4 +140,4 @@ if __name__ == "__main__":
     ap.add_argument("--name", default="run"); ap.add_argument("--patience", type=int); ap.add_argument("--threads"); ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--names", nargs="*"); ap.add_argument("--tag", default="cnn")
     a = ap.parse_args()
-    {"data": lambda: make_data(a.workers), "train": lambda: train(a), "check-eval": check_eval, "evaluate": lambda: evaluate(a.names, a.tag), "compare": lambda: compare(a.names)}[a.cmd]()
+    {"data": lambda: make_data(a.workers), "train": lambda: train(a), "check-eval": check_eval, "evaluate": lambda: evaluate(a.names, a.tag), "compare": lambda: compare(a.names, a.tag if a.tag != "cnn" else "mps_vs_cpu_converged")}[a.cmd]()
