@@ -75,3 +75,17 @@ def test_setting_amplitude_override_matches_a_global_amplitude():
     np.testing.assert_array_equal(a["arrays"]["ps"], b["arrays"]["ps"])
     c = simulate.run_cell("gaussian", 32, CFG, workers=1, settings=[("x", tuple(spectra.TH0), "S1", 0.5)])
     assert not np.allclose(a["arrays"]["ps"], c["arrays"]["ps"])
+
+
+def test_lognormal_sigma2_scan_sets_the_fiducial_gaussian_variance_and_keeps_unit_mean():
+    for target in (0.1, 0.6):
+        cfg = dict(CFG, lognormal_sigma2=target, n_sims=64, batch=8)
+        grid = fields.Grid(32, 32 * 0.4)
+        c = simulate.ln_scale(32, cfg)
+        P0 = simulate._spectrum(spectra.TH0, None)
+        assert c**2 * fields.gaussian_variance(P0, grid) == pytest.approx(target)
+    assert simulate.ln_scale(32, CFG) == 1.0
+    # ln A stays identifiable: the summary responds to the amplitude parameter at fixed sigma_G^2
+    a = simulate.prior_summaries("lognormal", 32, dict(CFG, lognormal_sigma2=0.3), np.tile([0.0, 2.0], (16, 1)), tag=8)["ps"]
+    b = simulate.prior_summaries("lognormal", 32, dict(CFG, lognormal_sigma2=0.3), np.tile([0.4, 2.0], (16, 1)), tag=8)["ps"]
+    assert np.median(b / a) > 1.3

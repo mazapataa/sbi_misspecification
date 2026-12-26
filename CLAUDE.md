@@ -85,6 +85,15 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Ensembles and calibration.** Downstream use is the 3-seed mixture ensemble per configuration. Calibration is judged on 5,000 fresh prior-drawn simulations per configuration (s.e. 0.0066 at 68%), not by the noisy per-NPE ±0.03 test at 1,000–2,000 simulations: each configuration within ±0.02 of nominal at 68% and 95%, and the pooled offset across configurations within ±0.01. If the pooled criterion fails, the offset is recorded and carried as a known baseline (WP3 reports coverage errors relative to the A1 baseline). **No post-hoc variance inflation** (it would change the estimator whose influence maps M4 measures). M4's influence-map covariance estimator inherits any residual overconfidence: a 2% s.d. underestimate shrinks b̂ by a few percent, inside the 25% tolerance; report it.
 - The ℓ1 choice and the prior-drawn test-set fix are accepted.
 
+## 3d. DP2 outcome and M4b pre-registrations (26 Dec 2026)
+
+- **DP2:** the plan's branch does not fire (Gaussian-field error about 0.03; exact-likelihood control passes except the known S5 case at N = 64); the CNN stage goes ahead.
+- **H2 (do not re-word):** *accuracy clause met* (map (b), direct and Fisher all ≤ 0.25 on the band and overall); *comparative clause, better than the information-matched baselines, not met against direct* (map (b) ties direct at K = 1 and 5 and direct is better at K = 25, 0.008 against 0.011; (b) beats Fisher by 0.004–0.011, clear but practically small against the 0.25 tolerance). Never describe the influence map as more accurate than direct.
+- **Paired versus unpaired templates.** Common-seed (paired) templates are nearly noise-free, so `direct` is almost the truth estimator. M4b tests unpaired templates (1,000 base runs, K alternative runs with independent seeds). Pre-registered analytic reference: relative error ≈ 1/(|b|_σ √K) per component; the 0.25 bar needs |b|_σ ≳ 4/√K. Pre-registered prediction: no method meets 0.25 on 0.1–1σ at K ≤ 5 unpaired.
+- **First-order flag.** v1 (I·r against max(0.25|b̂|, A1 floor)): hit rate 24%, false alarms 8%. v2: ‖b̂_direct − b̂_(b)‖ > 0.25‖b̂_(b)‖. If v2 does not reach hit rate ≥ 0.8 at ≤ 10% false alarms, the first-order flag fails as a diagnostic and is dropped from WP3.
+- **Estimator (a) under non-Gaussianity.** Pre-registered: (a) − (b) → 0 at σ_G² = 0 and grows with σ_G² (lognormal Gaussian-field variance scan at N = 64).
+- **Reproducibility.** Posterior sampling is seeded; reruns reproduce to all decimals.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.

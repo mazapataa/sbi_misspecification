@@ -62,6 +62,15 @@ def _spectrum(theta, prof, kmin_field=None):
     return P
 
 
+def ln_scale(N, cfg):
+    """Fixed factor c applied to the Gaussian field before exponentiation, so that its variance at the fiducial is
+    cfg['lognormal_sigma2'] (the non-Gaussianity scan of M4b). c = 1 (the standard lognormal field) when the key is absent."""
+    if cfg.get("lognormal_sigma2") is None:
+        return 1.0
+    grid = fields.Grid(N, N * cfg["pixel"])
+    return float(np.sqrt(cfg["lognormal_sigma2"] / fields.gaussian_variance(_spectrum(spectra.TH0, None, cfg.get("field_kmin")), grid)))
+
+
 def _batch(args):
     field, N, cfg, settings, spec, index, n, seed_tag = args
     grid = fields.Grid(N, N * cfg["pixel"])
@@ -73,7 +82,8 @@ def _batch(args):
                       cfg.get("field_kmin"))
         xk = Zk * fields._amp(P, grid)
         if field == "lognormal":
-            x = fields.lognormal_from_gaussian(sfft.irfft2(xk, s=(N, N)), fields.gaussian_variance(P, grid))
+            c = ln_scale(N, cfg)
+            x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid))
             xk = sfft.rfft2(x)
         out[name] = summaries.summarize(xk, grid, spec)
     return index, out
@@ -89,7 +99,8 @@ def calibrate_spec(field, N, cfg):
     P = _spectrum(spectra.TH0, None, cfg.get("field_kmin"))
     xk = Zk * fields._amp(P, grid)
     if field == "lognormal":
-        x = fields.lognormal_from_gaussian(sfft.irfft2(xk, s=(N, N)), fields.gaussian_variance(P, grid))
+        c = ln_scale(N, cfg)
+        x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid))
         xk = sfft.rfft2(x)
     if cfg["summaries"].get("peaks_binning", "sigma") == "quantile":
         return spec.with_peak_edges(summaries.peak_quantile_edges(xk, grid, spec, cfg["summaries"]["peak_probs"]))
@@ -176,8 +187,9 @@ def _prior_batch(args):
         P[:, kmag < cfg["field_kmin"] * (1 - 1e-9)] = 0.0
     xk = Zk * np.sqrt(P * N**2 / grid.L**2)
     if field == "lognormal":
-        s2 = (w_full[None] * P).sum((1, 2)) / grid.L**2
-        x = fields.lognormal_from_gaussian(sfft.irfft2(xk, s=(N, N)), s2[:, None, None])
+        c = ln_scale(N, cfg)
+        s2 = c**2 * (w_full[None] * P).sum((1, 2)) / grid.L**2
+        x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), s2[:, None, None])
         xk = sfft.rfft2(x)
     return index, summaries.summarize(xk, grid, spec)
 

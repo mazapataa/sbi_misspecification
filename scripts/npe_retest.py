@@ -29,6 +29,7 @@ def main():
     ap.add_argument("--n", type=int, default=2000)
     ap.add_argument("--tag", type=int, default=101)
     ap.add_argument("--only", nargs="*", help="field:N:summary:seed")
+    ap.add_argument("--out", help="output CSV name in results/summary (default depends on --only)")
     a = ap.parse_args()
     cfg = yaml.safe_load(Path(a.config).read_text())
     torch.set_num_threads(4)
@@ -54,7 +55,7 @@ def main():
                          hpd68=rep["hpd68"], hpd95=rep["hpd95"], tarp68=rep["tarp68"], tarp95=rep["tarp95"], se68=rep["se68"], se95=rep["se95"],
                          fail=rep["fail"], fail_tarp=rep["fail_tarp"]))
         print(f"{key}: HPD {rep['hpd68']:.3f}/{rep['hpd95']:.3f}  TARP {rep['tarp68']:.3f}/{rep['tarp95']:.3f}  fail={rep['fail']}", flush=True)
-    out = ROOT / "results" / "summary" / ("npe_retest.csv" if not a.only else f"npe_retest_{a.n}.csv")
+    out = ROOT / "results" / "summary" / (a.out or ("npe_retest.csv" if not a.only else f"npe_retest_{a.n}.csv"))
     pd.DataFrame(rows).round(4).to_csv(out, index=False)
     print("wrote", out)
 

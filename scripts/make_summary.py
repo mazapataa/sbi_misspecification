@@ -54,3 +54,32 @@ if __name__ == "__main__":
     if list((ROOT / "results" / "wp2inf").glob("*/meta.json")):
         m4(out)
     print("wrote", sorted(p.name for p in out.glob("*.csv")))
+
+
+def m4b(out):
+    import yaml
+    from msbi import wp2
+    cfg = yaml.safe_load((ROOT / "configs" / "wp2_influence.yaml").read_text())
+    tp, _ = wp2.load_m4(ROOT / "results", design="paired")
+    tu, _ = wp2.load_m4(ROOT / "results", design="unpaired")
+    pd.concat([wp2.median_error_table(t, B=500).assign(design=d) for d, t in (("paired", tp), ("unpaired", tu))]).round(4).to_csv(out / "m4b_median_error.csv", index=False)
+    wp2.error_by_bin(tu).round(4).to_csv(out / "m4b_error_by_b_bin_unpaired.csv", index=False)
+    wp2.a1_floor_table(wp2.load_a1(ROOT / "results")).round(4).to_csv(out / "m4b_a1_noise_floor.csv", index=False)
+    pd.concat([wp2.flag_v2_table(t, K=K, design=d, B=500) for d, t in (("paired", tp), ("unpaired", tu)) for K in (1, 5, 25)]).round(4).to_csv(out / "m4b_flag_v2.csv", index=False)
+    t = tp.copy()
+    t["inc4"], t["inc3"] = wp2.included_at(t, 4, cfg["prior"]["lo"], cfg["prior"]["hi"]), wp2.included_at(t, 3, cfg["prior"]["lo"], cfg["prior"]["hi"])
+    c = t[(t.K == 25) & (t.method == "infl_b")]
+    c.groupby(["field", "N", "summary"]).agg(cases=("inc4", "size"), included_4sigma=("inc4", "sum"), included_3sigma=("inc3", "sum")).reset_index().to_csv(
+        out / "m4b_inclusion_3sigma_vs_4sigma.csv", index=False)
+    rows = []
+    ln = (t.field == "lognormal") & (t.N == 64)
+    for lab, m in (("all, 4 sigma (primary)", t.inc4), ("all, 3 sigma", t.inc3), ("lognormal N=64, 4 sigma", ln & t.inc4), ("lognormal N=64, 3 sigma", ln & t.inc3), ("lognormal N=64, excluded by 4 sigma", ln & ~t.inc4)):
+        d = t[m & (t.btrue_norm >= 0.1) & (t.btrue_norm <= 1)]
+        x = d.pivot_table(index="method", columns="K", values="rel_err", aggfunc="median")
+        rows += [dict(subset=lab, method=meth, K=K, median=x.loc[meth, K], n_cases=int((d.method == "infl_b").sum() / 3)) for meth in x.index for K in x.columns]
+    pd.DataFrame(rows).round(4).to_csv(out / "m4b_sensitivity_3sigma.csv", index=False)
+
+
+if __name__ == "__main__" and list((ROOT / "results" / "wp2inf").glob("*/a1.parquet")):
+    m4b(ROOT / "results" / "summary")
+    print("wrote M4b tables")

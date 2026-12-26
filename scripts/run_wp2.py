@@ -54,15 +54,16 @@ def run_one(args):
     th0 = np.random.default_rng(cfg["theta0_seed"]).uniform(cfg["theta0_box"]["lo"], cfg["theta0_box"]["hi"], (cfg["n_theta0"], 2))
     d.mkdir(parents=True, exist_ok=True)
     lines = []
-    tab, bands, maps = wp2.run_cell_m4(field, N, summary, th0, ens, cfg, cfg["profiles"], cfg["amplitudes"], tuple(cfg["K"]),
+    tab, bands, maps, a1 = wp2.run_cell_m4(field, N, summary, th0, ens, cfg, cfg["profiles"], cfg["amplitudes"], tuple(cfg["K"]),
                                        cfg["S_truth"], cfg["S_direct"], cfg["n_forward"], cfg["n_fid"], cfg["n_alt"], 10, 200,
                                        cfg["n_truth"], 1, log=lines.append)
     bands.to_parquet(d / "bands.parquet")
+    a1.to_parquet(d / "a1.parquet")
     (d / "log.txt").write_text("\n".join(lines) + f"\nmembers {sorted(members)}; {time.time() - t0:.0f} s\n")
     arrays = {f"{k}_{t}": v for t, m in maps.items() for k, v in m.items()}
     io.save_run(ROOT / "results", cfg["experiment"], cc, cfg["seed"], arrays=arrays, table=tab, wall_time=time.time() - t0,
-                extra_meta={"members": sorted(members), "n_excluded": int((~tab.drop_duplicates(["theta0_idx", "profile", "amp"]).included).sum())})
-    return f"{field} N={N} {summary}: {len(tab) // (len(cfg['K']) * 4)} cases, {int((~tab.drop_duplicates(['theta0_idx', 'profile', 'amp']).included).sum())} excluded, {time.time() - t0:.0f} s"
+                extra_meta={"members": sorted(members), "n_excluded": int((~tab[tab.design == 'paired'].drop_duplicates(["theta0_idx", "profile", "amp"]).included).sum())})
+    return f"{field} N={N} {summary}: {len(tab) // (len(cfg['K']) * 8)} cases, {int((~tab.drop_duplicates(['theta0_idx', 'profile', 'amp']).included).sum())} excluded, {time.time() - t0:.0f} s"
 
 
 def main():

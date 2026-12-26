@@ -165,3 +165,33 @@ def test_flag_table_hit_rate_and_false_alarms():
     t = t[t.method == "infl_b"].assign(K=25)
     f = wp2.flag_table(t, K=25, which="b", B=200).set_index("subset").loc["all"]
     assert f.hit_rate == 1.0 and 0 < f.false_alarm < 0.2 and f.n_fail == 15
+
+
+def test_error_by_bin_follows_the_analytic_curve_for_pure_template_noise():
+    import pandas as pd
+    from msbi import wp2
+    rng = np.random.default_rng(3)
+    rows = []
+    for c in range(3000):
+        bt = rng.uniform(0.15, 3.0, 2) * rng.choice([-1, 1], 2)
+        for K in (5,):
+            bh = bt + rng.standard_normal(2) / np.sqrt(K)               # template noise sigma/sqrt(K) per component
+            rows.append(dict(field="x", N=1, summary="ps", theta0_idx=0, profile="S1", amp=float(c), K=K, method="direct", bhat_lnA=bh[0], bhat_n=bh[1],
+                             btrue_lnA=bt[0], btrue_n=bt[1], included=True))
+    t = pd.DataFrame(rows)
+    t["btrue_norm"] = np.hypot(t.btrue_lnA, t.btrue_n)
+    t["rel_err"] = influence.relative_error(t[["bhat_lnA", "bhat_n"]].to_numpy(), t[["btrue_lnA", "btrue_n"]].to_numpy())
+    e = wp2.error_by_bin(t)
+    e = e[e.n > 100]
+    # the median of a 2-D Rayleigh variable is 1.177 sigma, so the measured error is 1.18 x the per-component curve
+    np.testing.assert_allclose(e.direct / e.curve, np.sqrt(2 * np.log(2)), rtol=0.12)
+
+
+def test_a1_floor_table_recovers_the_template_noise():
+    import pandas as pd
+    from msbi import wp2
+    rng = np.random.default_rng(1)
+    a1 = pd.DataFrame([dict(K=K, method="direct", bhat_lnA=x[0], bhat_n=x[1]) for K in (1, 25) for x in rng.standard_normal((4000, 2)) / np.sqrt(K)])
+    f = wp2.a1_floor_table(a1).set_index("K")
+    np.testing.assert_allclose(f.sd_lnA, f.analytic_sd, rtol=0.05)
+    assert f.loc[25, "p95_norm"] < f.loc[1, "p95_norm"] / 4

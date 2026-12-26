@@ -50,39 +50,42 @@ def draw_theta(cfg, N, tag, n):
 
 def run_job(args):
     cfg, field, N, seed, force = args
+    spec_field = field                       # "lognormal:0.3" = lognormal field with Gaussian-field variance 0.3 at the fiducial (M4b c)
+    field, _, sig2 = spec_field.partition(":")
+    sim_cfg = dict(cfg, lognormal_sigma2=float(sig2)) if sig2 else cfg
     torch.set_num_threads(int(os.environ["OMP_NUM_THREADS"]))
-    todo = [s for s in cfg["summary_names"] if force or not io.is_done(run_dir(cfg, field, N, s, seed))]
+    todo = [s for s in cfg["summary_names"] if force or not io.is_done(run_dir(cfg, spec_field, N, s, seed))]
     if not todo:
-        return [(field, N, s, seed, "cached") for s in cfg["summary_names"]]
+        return [(spec_field, N, s, seed, "cached") for s in cfg["summary_names"]]
     t0 = time.time()
     th_tr = draw_theta(cfg, N, 10 + seed, cfg["n_train"])
-    tr = simulate.prior_summaries(field, N, cfg, th_tr, tag=10 + seed)
+    tr = simulate.prior_summaries(field, N, sim_cfg, th_tr, tag=10 + seed)
     th_te = draw_theta(cfg, N, 100, cfg["n_test"])
-    te = simulate.prior_summaries(field, N, cfg, th_te, tag=100)
+    te = simulate.prior_summaries(field, N, sim_cfg, th_te, tag=100)
     t_sim = time.time() - t0
     prior = npe.box_prior(cfg["prior"]["lo"], cfg["prior"]["hi"])
     lo, hi = np.array(cfg["prior"]["lo"]), np.array(cfg["prior"]["hi"])
     out = []
     for summ in todo:
-        d = run_dir(cfg, field, N, summ, seed)
+        d = run_dir(cfg, spec_field, N, summ, seed)
         t1 = time.time()
         post, info = npe.train_npe(th_tr, TRANSFORM(tr[summ]), prior, seed=seed, **cfg["npe"])
         cal = npe.calibration(post, th_te, TRANSFORM(te[summ]), n_post=cfg["n_post"], lo=lo, hi=hi, seed=seed)
         rep = npe.coverage_report(cal["f_hpd"], cal["f_tarp"], cfg["n_test"], tol=cfg["tolerance"])
         ks = [stats.kstest(cal["ranks"][:, k] / cfg["n_post"], "uniform").pvalue for k in range(2)]
-        row = dict(field=field, N=N, summary=summ, seed=seed, epochs=info["epochs"], best_val_loss=info["best_val_loss"],
+        row = dict(field=spec_field, N=N, summary=summ, seed=seed, epochs=info["epochs"], best_val_loss=info["best_val_loss"],
                    train_time_s=info["train_time_s"], sim_time_s=t_sim, **rep, sbc_ks_p_lnA=ks[0], sbc_ks_p_n=ks[1],
                    z_std_lnA=cal["z_std"][0], z_std_n=cal["z_std"][1], post_sd_lnA=cal["sd"][:, 0].mean(), post_sd_n=cal["sd"][:, 1].mean())
         d.mkdir(parents=True, exist_ok=True)
         torch.save(info["density_estimator"], d / "model.pt")
         arrays = dict(theta_test=th_te, x_test=TRANSFORM(te[summ]), mean=cal["mean"], sd=cal["sd"], ranks=cal["ranks"],
                       f_hpd=cal["f_hpd"], f_tarp=cal["f_tarp"])
-        io.save_run(ROOT / "results", cfg["experiment"], cell_config(cfg, field, N, summ, seed), cfg["seed"], arrays=arrays,
+        io.save_run(ROOT / "results", cfg["experiment"], cell_config(cfg, spec_field, N, summ, seed), cfg["seed"], arrays=arrays,
                     table=pd.DataFrame([row]), wall_time=time.time() - t1 + t_sim, device="cpu",
                     extra_meta={"epochs": info["epochs"], "threads": os.environ["OMP_NUM_THREADS"]})
-        (d / "log.txt").write_text(f"{field} N={N} {summ} seed={seed}: sim {t_sim:.0f} s, train {info['train_time_s']:.0f} s "
+        (d / "log.txt").write_text(f"{spec_field} N={N} {summ} seed={seed}: sim {t_sim:.0f} s, train {info['train_time_s']:.0f} s "
                                    f"({info['epochs']} epochs), HPD68 {rep['hpd68']:.3f} HPD95 {rep['hpd95']:.3f} fail={rep['fail']}\n")
-        out.append((field, N, summ, seed, f"{time.time() - t1:.0f} s, {info['epochs']} ep, HPD {rep['hpd68']:.3f}/{rep['hpd95']:.3f}, fail={rep['fail']}"))
+        out.append((spec_field, N, summ, seed, f"{time.time() - t1:.0f} s, {info['epochs']} ep, HPD {rep['hpd68']:.3f}/{rep['hpd95']:.3f}, fail={rep['fail']}"))
     return out
 
 

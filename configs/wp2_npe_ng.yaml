@@ -1,0 +1,25 @@
+# M3: 24 summary NPEs = {PS, l1} x {gaussian, lognormal} x N in {64, 128} x 3 seeds, trained to convergence (early stopping).
+# Nothing here refers to the sealed held-out family.
+experiment: wp2npe_ng      # M4b (c): one NPE per Gaussian-field variance sigma_G^2, N = 64, one seed
+seed: 20261225            # a date, not tuned
+pixel: 0.4
+kmax: 5.0
+batch: 100                # maps per simulation batch (seed unit)
+calib_maps: 8
+# Widened before M4 (decision of 25 Dec 2026): the pseudo-true shifts at amplitude x2 reach |d lnA| = 0.28, |dn| = 0.30, so
+# the +-0.5 box would put off-centre theta-dagger outside the prior. M4 draws its theta0 from lnA in [-0.3, 0.3], n in [1.7, 2.3].
+prior: {lo: [-1.0, 1.0], hi: [1.0, 3.0]}
+fields: ["lognormal:0.1", "lognormal:0.3", "lognormal:0.6", "lognormal:1.0"]
+areas: [64]
+summary_names: [ps, l1]   # PS and the best fixed higher-order summary from M2 (l1; peaks gave less information on ln A)
+seeds: [0]
+n_train: 50000
+n_test: 1000              # held-in test simulations (theta* from the prior); same maps for every seed and summary
+n_post: 1000              # posterior samples per test simulation
+npe: {density_estimator: maf, batch: 200, lr: 5.0e-4, stop_after_epochs: 20, max_num_epochs: 500, clip_max_norm: 5.0}
+tolerance: 0.03           # coverage tolerance (configs/thresholds.yaml: coverage_tolerance)
+summaries:                # summary definitions, as in WP1 (physical scan geometry)
+  ps: {n_bins: 20, min_modes: 8}
+  sigmas_pix: [1, 2, 4, 8, 16]
+jobs: 4                   # trainings in parallel (one job = one field x N x seed, both summaries)
+threads_per_job: 2
