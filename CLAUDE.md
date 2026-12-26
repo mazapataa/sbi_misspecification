@@ -94,6 +94,21 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Estimator (a) under non-Gaussianity.** Pre-registered: (a) − (b) → 0 at σ_G² = 0 and grows with σ_G² (lognormal Gaussian-field variance scan at N = 64).
 - **Reproducibility.** Posterior sampling is seeded; reruns reproduce to all decimals.
 
+## 3e. M4b outcome and M4c/M5 decisions (27 Dec 2026)
+
+- **WP2 headline (do not re-word):**
+  - *Paired (common-seed) templates.* Direct, Fisher and map (b) all reach about 1–4% median error at K = 1 and about 1% at K = 25. Map (b) ties direct. **SOURCED: M4.**
+  - *Unpaired templates.* Every method follows the method-independent floor, relative error ≈ 1/(|b|_σ·√K). No method meets 0.25 at K ≤ 5 on the 0.1–1σ band. **SOURCED: M4b (a)**, which confirms the pre-registered analytic prediction.
+  - *Consequence.* "Bias prediction from K ≤ 5 runs" is possible only with paired templates. Pairing, not the choice of method, is the operational condition. **INFERRED.**
+  - The influence map's distinct value is attribution (the scale-band decomposition) and the paired first-order flag, not accuracy. **INFERRED.**
+- **First-order flag.** Keep **flag v2** (‖b̂_direct − b̂_(b)‖ > 0.25‖b̂_(b)‖) as a **paired-only** diagnostic; drop v1 (unstable: hit rate 0.24, then 0.14 after seeding). In WP3 use the flag only where paired templates exist, and say so. *Why v2 fails unpaired* (INFERRED; it replaces an earlier, wrong claim that the noise would cancel): the direct-minus-linear gap is quadratic in the whole template, and an unpaired template's noise is about σ_post/√K, which is not small, so the noise's own curvature term dominates.
+- **Estimator (a), assumption.** Estimator (a) is exact for a Gaussian likelihood (Yantovski-Barth et al. 2026, Sec. 2). **Unverified:** the statement that the covariance must be independent of θ could not be checked; the paper (arXiv:2611.33282) could not be retrieved on 27 Dec 2026 (fetches timed out). It is our own derivation: with ∂_x log p(x | θ) = −C(θ)⁻¹(x − μ(θ)) the estimator Cov(θ, C⁻¹μ(θ)) is exact only when C does not depend on θ and the likelihood is Gaussian. M4c tests the hypothesis that this assumption explains two anomalies.
+- **M4c (pre-registered):** a ladder L0 (Gaussian, C₀ fixed at θ0, exact), L1 (Gaussian, diagonal gamma variance C(θ)), L2 (per-bin gamma likelihood), L2-merged (bins of ≥ 32 modes), on the 64² PS geometry, S1, S2, S4, S5 at ×1, estimator (a) with 80,000 forward simulations. The hypothesis holds if L0 shows (a) at Monte Carlo level (≤ 1%) for every profile, the error appears at L1 and/or L2, and L2-merged brings S5 under 5%. If L0 fails, the cause is numerical; report it and stop. Also report whether L1 or L2 carries most of the floor.
+- **Inclusion rule.** From M5 on, θ† ± 3σ is primary and 4σ secondary (199 of 245 4σ exclusions had shifts under 0.1, and the method ranking is identical in every subset). Registered before any M5 result. M4 keeps 4σ as primary, as registered.
+- **GoF power.** GoF-based regime checks can be biased (power < α) for suppression-type discrepancies: under the alternative the covariance changes, and mean T is 0.92–0.94 of the null. The DP1 verdict is unchanged. (WP3 note.)
+- **Gaussian N = 128 PS:** the ensemble over-coverage is accepted as a documented conservative baseline; no further work.
+- **M5 scope:** MPS-versus-CPU check first (plan criteria; CPU if it fails); 3 CNN seeds on lognormal 64², coverage on a fresh 5,000-simulation set with the M3 ensemble criteria; DP1 conditional (γ² of the CNN summary, S1–S5, all N); WP2 on the CNN summary (paired K ∈ {1, 5, 25}, all four methods, flag v2; unpaired K = 5; the map difference); Gaussianity measures of the whitened summaries (skewness, excess kurtosis, Mardia) for PS, ℓ1 and the CNN.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
