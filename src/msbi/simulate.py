@@ -62,6 +62,28 @@ def _spectrum(theta, prof, kmin_field=None):
     return P
 
 
+class CnnSpec:
+    """Summary = the 16-dim output of a trained CNN (checkpoint at `path`); loaded lazily inside each worker (single-threaded).
+    Used in place of a SummarySpec: `_batch` calls `.fn(maps)`."""
+
+    def __init__(self, path):
+        self.path, self._cnn = str(path), None
+
+    def fn(self, maps):
+        import torch
+        from msbi import nets
+        if self._cnn is None:
+            torch.set_num_threads(1)
+            self._cnn = nets.make_cnn()
+            self._cnn.load_state_dict(torch.load(self.path)["cnn"])
+            self._cnn.eval()
+        with torch.no_grad():
+            return np.concatenate([self._cnn(nets.prep(maps[i:i + 16].astype(np.float32))).numpy() for i in range(0, len(maps), 16)]).astype(float)
+
+    def __getstate__(self):
+        return {"path": self.path, "_cnn": None}
+
+
 def ln_scale(N, cfg):
     """Fixed factor c applied to the Gaussian field before exponentiation, so that its variance at the fiducial is
     cfg['lognormal_sigma2'] (the non-Gaussianity scan of M4b). c = 1 (the standard lognormal field) when the key is absent."""
@@ -81,11 +103,15 @@ def _batch(args):
         P = _spectrum(theta, _profile(prof, N, cfg["pixel"], cfg["kmax"], amp[0] if amp else cfg.get("amplitude", 1.0), cfg.get("analysis_kmin")),
                       cfg.get("field_kmin"))
         xk = Zk * fields._amp(P, grid)
+        xmap = None
         if field == "lognormal":
             c = ln_scale(N, cfg)
-            x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid))
-            xk = sfft.rfft2(x)
-        out[name] = summaries.summarize(xk, grid, spec)
+            xmap = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid))
+            xk = sfft.rfft2(xmap)
+        if hasattr(spec, "fn"):
+            out[name] = {"cnn": spec.fn(xmap if xmap is not None else sfft.irfft2(xk, s=(N, N)))}
+        else:
+            out[name] = summaries.summarize(xk, grid, spec)
     return index, out
 
 
@@ -107,10 +133,11 @@ def calibrate_spec(field, N, cfg):
     return spec.with_reference(*summaries.calibrate_reference(xk, grid, spec))
 
 
-def run_cell(field, N, cfg, workers=1, settings=None, n_sims=None, seed_tag=0):
-    """Simulate `settings` for `n_sims` common seeds (tag `seed_tag` selects an independent set of seeds)."""
+def run_cell(field, N, cfg, workers=1, settings=None, n_sims=None, seed_tag=0, spec=None):
+    """Simulate `settings` for `n_sims` common seeds (tag `seed_tag` selects an independent set of seeds). `spec` overrides the summary
+    (e.g. a CnnSpec)."""
     t0 = time.time()
-    spec = calibrate_spec(field, N, cfg)
+    spec = spec if spec is not None else calibrate_spec(field, N, cfg)
     settings = settings or build_settings(cfg, N)
     nb = (n_sims or cfg["n_sims"]) // cfg["batch"]
     tasks = [(field, N, cfg, settings, spec, i, cfg["batch"], seed_tag) for i in range(nb)]
@@ -123,9 +150,10 @@ def run_cell(field, N, cfg, workers=1, settings=None, n_sims=None, seed_tag=0):
         res = [_batch(t) for t in tasks]
     res.sort(key=lambda r: r[0])
     names = [s[0] for s in settings]
-    arrays = {k: np.stack([np.concatenate([r[1][nm][k] for r in res]) for nm in names]) for k in SUMMARY_NAMES}
-    return {"arrays": arrays, "settings": names, "ref": (spec.ref_mean, spec.ref_std), "nu_edges": list(spec.nu_edges),
-            "edges": spec.edges, "wall_time_s": time.time() - t0}
+    keys = list(res[0][1][names[0]].keys())
+    arrays = {k: np.stack([np.concatenate([r[1][nm][k] for r in res]) for nm in names]) for k in keys}
+    return {"arrays": arrays, "settings": names, "ref": (getattr(spec, "ref_mean", None), getattr(spec, "ref_std", None)), "nu_edges": list(getattr(spec, "nu_edges", [])),
+            "edges": getattr(spec, "edges", None), "wall_time_s": time.time() - t0}
 
 
 def time_per_map(field, N, cfg, n=8, repeats=2):
@@ -175,7 +203,8 @@ def analyze_cell(field, N, run, cfg, B=300, seed=7):
 
 
 def _prior_batch(args):
-    field, N, cfg, thetas, spec, index, seed_tag = args
+    field, N, cfg, thetas, spec, index, seed_tag, *extra = args
+    want_maps = bool(extra and extra[0])
     grid = fields.Grid(N, N * cfg["pixel"])
     kmag, w_full, _ = fields._rlayout(N, grid.L)
     rng = np.random.default_rng([cfg["seed"], N, seed_tag, index])
@@ -186,19 +215,24 @@ def _prior_batch(args):
     if cfg.get("field_kmin") is not None:
         P[:, kmag < cfg["field_kmin"] * (1 - 1e-9)] = 0.0
     xk = Zk * np.sqrt(P * N**2 / grid.L**2)
+    x = None
     if field == "lognormal":
         c = ln_scale(N, cfg)
         s2 = c**2 * (w_full[None] * P).sum((1, 2)) / grid.L**2
         x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), s2[:, None, None])
         xk = sfft.rfft2(x)
+    if want_maps:
+        return index, (x if x is not None else sfft.irfft2(xk, s=(N, N))).astype(np.float32)
+    if hasattr(spec, "fn"):
+        return index, {"cnn": spec.fn(x if x is not None else sfft.irfft2(xk, s=(N, N)))}
     return index, summaries.summarize(xk, grid, spec)
 
 
-def prior_summaries(field, N, cfg, thetas, tag, workers=1):
+def prior_summaries(field, N, cfg, thetas, tag, workers=1, spec=None):
     """Summaries of one map simulated at each row of `thetas` (n, 2) = (ln A, n), batches of cfg['batch'] maps. Seeds are
     [seed, N, tag, batch index], so thetas equal to the fiducial reproduce `run_cell(..., seed_tag=tag)` exactly."""
     thetas = np.asarray(thetas, dtype=float)
-    spec = make_spec(N, cfg)
+    spec = spec if spec is not None else make_spec(N, cfg)
     b = cfg["batch"]
     tasks = [(field, N, cfg, thetas[i:i + b], spec, i // b, tag) for i in range(0, len(thetas), b)]
     if workers > 1:
@@ -207,4 +241,19 @@ def prior_summaries(field, N, cfg, thetas, tag, workers=1):
     else:
         res = [_prior_batch(t) for t in tasks]
     res.sort(key=lambda r: r[0])
-    return {k: np.concatenate([r[1][k] for r in res]) for k in SUMMARY_NAMES}
+    return {k: np.concatenate([r[1][k] for r in res]) for k in res[0][1].keys()}
+
+
+def prior_maps(field, N, cfg, thetas, tag, workers=1):
+    """The maps themselves (float32, (n, N, N); unit-mean lognormal fields) simulated at each row of `thetas`: same seeds and generator
+    as `prior_summaries`, so summaries of these maps reproduce `prior_summaries` for the same tag."""
+    thetas = np.asarray(thetas, dtype=float)
+    b = cfg["batch"]
+    tasks = [(field, N, cfg, thetas[i:i + b], None, i // b, tag, True) for i in range(0, len(thetas), b)]
+    if workers > 1:
+        with ProcessPoolExecutor(max_workers=workers) as ex:
+            res = list(ex.map(_prior_batch, tasks))
+    else:
+        res = [_prior_batch(t) for t in tasks]
+    res.sort(key=lambda r: r[0])
+    return np.concatenate([r[1] for r in res])

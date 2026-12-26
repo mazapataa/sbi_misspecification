@@ -1,0 +1,2 @@
+mean_shift_over_sd_mean,mean_shift_over_sd_p95,mean_shift_over_sd_max,hpd68_cpu,hpd68_mps,hpd95_cpu,hpd95_mps,train_s_cpu,train_s_mps,val_cpu,val_mps,cov68_diff,cov95_diff,pass_means,pass_coverage,pass
+0.3005,0.8651,1.3199,0.7965,0.7525,0.979,0.966,458.2929,82.3583,-4.2181,-4.1584,0.044,0.013,False,False,False

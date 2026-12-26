@@ -63,13 +63,42 @@ def scale_bands(summary, d):
     return [np.array(b) for b in np.array_split(np.arange(d), 3)] if summary == "ps" else [np.array([i]) for i in range(d)]
 
 
+class SummaryProvider:
+    """Where run_cell_m4 gets its summaries: x-space features of settings (common seeds) and at prior draws. Default: the PS or l1 summary,
+    in logs (what the NPEs take). `CnnProvider` returns the CNN's 16-dim output (identity transform)."""
+    transform = staticmethod(np.log)
+
+    def __init__(self, field, N, cfg, summary, workers=1):
+        self.field, self.N, self.cfg, self.summary, self.workers = field, N, cfg, summary, workers
+
+    def cell(self, settings, n, tag):
+        return simulate.run_cell(self.field, self.N, self.cfg, self.workers, settings, n_sims=n, seed_tag=tag)["arrays"][self.summary]
+
+    def prior(self, thetas, tag):
+        return simulate.prior_summaries(self.field, self.N, self.cfg, thetas, tag=tag)[self.summary]
+
+
+class CnnProvider(SummaryProvider):
+    transform = staticmethod(lambda x: np.asarray(x))
+
+    def __init__(self, field, N, cfg, model_path, workers=1):
+        super().__init__(field, N, cfg, "cnn", workers)
+        self.spec = simulate.CnnSpec(model_path)
+
+    def cell(self, settings, n, tag):
+        return simulate.run_cell(self.field, self.N, self.cfg, self.workers, settings, n_sims=n, seed_tag=tag, spec=self.spec)["arrays"]["cnn"]
+
+    def prior(self, thetas, tag):
+        return simulate.prior_summaries(self.field, self.N, self.cfg, thetas, tag=tag, spec=self.spec)["cnn"]
+
+
 def _sample(ens, n, x, seed):
     torch.manual_seed(seed)
     return ens.sample_batched((n,), x=torch.as_tensor(np.asarray(x, dtype=np.float32)), show_progress_bars=False)
 
 
 def run_cell_m4(field, N, summary, theta0s, ens, cfg, profiles, amps, ks=(1, 5, 25), S_truth=400, S_direct=1000, n_fwd=512,
-                n_fid=1000, n_alt=225, n_sets=10, set_size=200, n_truth=200, workers=1, log=print, n_a1=250):
+                n_fid=1000, n_alt=225, n_sets=10, set_size=200, n_truth=200, workers=1, log=print, n_a1=250, provider=None):
     """All M4 / M4b cases of one (field, N, summary): returns (predictions, band contributions, maps, A1 noise-floor draws).
 
     Two template designs per case (column `design`): 'paired' (K alternative runs with the base simulator's seeds, nearly
@@ -78,6 +107,8 @@ def run_cell_m4(field, N, summary, theta0s, ens, cfg, profiles, amps, ks=(1, 5, 
     lo, hi = np.array(cfg["prior"]["lo"]), np.array(cfg["prior"]["hi"])
     c = dict(cfg, batch=25)
     h = np.asarray(cfg["h"], float)
+    provider = provider or SummaryProvider(field, N, c, summary, workers)
+    tf = provider.transform
     rows, band_rows, a1_rows, maps = [], [], [], {}
     for t, th0 in enumerate(theta0s):
         sd0 = 1000 * (t + 1)
@@ -89,24 +120,24 @@ def run_cell_m4(field, N, summary, theta0s, ens, cfg, profiles, amps, ks=(1, 5, 
                 th = th0.copy()
                 th[i] += sg * h[i]
                 S1.append((f"p{i}{nm}", tuple(th), None))
-        r1 = simulate.run_cell(field, N, c, workers, S1, n_sims=n_fid, seed_tag=tag)["arrays"][summary]
+        r1 = provider.cell(S1, n_fid, tag)
         S2 = [(f"{p}|{m}", tuple(th0), p, m) for p in profiles for m in amps]
-        r2 = simulate.run_cell(field, N, c, workers, S2, n_sims=n_alt, seed_tag=tag)["arrays"][summary]            # paired seeds
-        r2u = simulate.run_cell(field, N, c, workers, S2, n_sims=max(ks), seed_tag=tag + 3)["arrays"][summary]      # independent seeds
-        r3 = simulate.run_cell(field, N, c, workers, S1[:1], n_sims=n_sets * set_size, seed_tag=tag + 1)["arrays"][summary][0]
-        x_a1 = np.log(simulate.run_cell(field, N, c, workers, S1[:1], n_sims=n_a1, seed_tag=tag + 4)["arrays"][summary][0])
-        fid, x1 = np.log(r1[0]), np.log(r1)
+        r2 = provider.cell(S2, n_alt, tag)                                  # paired seeds
+        r2u = provider.cell(S2, max(ks), tag + 3)                           # independent seeds
+        r3 = provider.cell(S1[:1], n_sets * set_size, tag + 1)[0]
+        x_a1 = tf(provider.cell(S1[:1], n_a1, tag + 4)[0])
+        fid, x1 = tf(r1[0]), tf(r1)
         J = np.stack([(x1[2 + 2 * i].mean(0) - x1[1 + 2 * i].mean(0)) / (2 * h[i]) for i in range(2)], axis=1)
         Cinv = geometry.hartlap_inverse(np.cov(fid, rowvar=False), len(fid))
         mu_ref = fid.mean(0)
         xr = torch.as_tensor(mu_ref[None], dtype=torch.float32)
         sigma = _sample(ens, 2000, xr, sd0 + 3)[:, 0].numpy().std(0)
         th_s = _sample(ens, n_fwd, xr, sd0 + 4)[:, 0].numpy()
-        x_f = np.log(simulate.prior_summaries(field, N, c, th_s, tag=tag + 2)[summary])
+        x_f = tf(provider.prior(th_s, tag + 2))
         Ia = influence.influence_covariance(th_s, x_f, Cinv)
         f_b = posterior_mean_fn(ens, 2000, 77)
         Ib = influence.influence_jacobian(lambda x: f_b(x[None])[0], mu_ref, 0.5 * fid.std(0))
-        res_A1 = [influence.fit_residual(np.log(r3[k * set_size:(k + 1) * set_size]).mean(0) - mu_ref, J, Cinv) for k in range(n_sets)]
+        res_A1 = [influence.fit_residual(tf(r3[k * set_size:(k + 1) * set_size]).mean(0) - mu_ref, J, Cinv) for k in range(n_sets)]
         floors = {w: np.max([np.abs(I @ r) / sigma for r in res_A1], axis=0) for w, I in (("a", Ia), ("b", Ib))}
         maps[t] = dict(theta0=th0, J=J, Cinv=Cinv, Ia=Ia, Ib=Ib, sigma=sigma, floors_a=floors["a"], floors_b=floors["b"], mu_ref=mu_ref)
         m_fid_t, m_fid_d = f_truth(fid[:n_truth]), f_dir(fid[n_truth:n_alt])
@@ -125,12 +156,13 @@ def run_cell_m4(field, N, summary, theta0s, ens, cfg, profiles, amps, ks=(1, 5, 
                 for meth in METHODS:
                     a1_rows.append(dict(field=field, N=N, summary=summary, theta0_idx=t, K=K, draw=g, method=meth, bhat_lnA=bh[meth][0], bhat_n=bh[meth][1]))
         for j, (p, m) in enumerate((p, m) for p in profiles for m in amps):
-            xa, xu = np.log(r2[j]), np.log(r2u[j])
+            xa, xu = tf(r2[j]), tf(r2u[j])
             m_alt = f_truth(xa[:n_truth])
             btrue = (m_alt - m_fid_t).mean(0) / sigma
             bse = (m_alt - m_fid_t).std(0, ddof=1) / np.sqrt(n_truth) / sigma
             tdag = m_alt.mean(0)
             included = bool(np.all(tdag - 4 * sigma >= lo) and np.all(tdag + 4 * sigma <= hi))
+            included3 = bool(np.all(tdag - 3 * sigma >= lo) and np.all(tdag + 3 * sigma <= hi))
             dtrue = (xa[:n_truth] - fid[:n_truth]).mean(0)
             b_or = {w: I @ dtrue / sigma for w, I in (("a", Ia), ("b", Ib))}
             nb = np.linalg.norm(btrue)
@@ -141,7 +173,7 @@ def run_cell_m4(field, N, summary, theta0s, ens, cfg, profiles, amps, ks=(1, 5, 
             m_alt_d, m_alt_u = f_dir(xa[n_truth:n_alt]), f_dir(xu)
             common = dict(field=field, N=N, summary=summary, theta0_idx=t, theta0_lnA=th0[0], theta0_n=th0[1], profile=p, amp=m,
                           btrue_lnA=btrue[0], btrue_n=btrue[1], btrue_se_lnA=bse[0], btrue_se_n=bse[1], sigma_lnA=sigma[0], sigma_n=sigma[1],
-                          theta_dag_lnA=tdag[0], theta_dag_n=tdag[1], included=included, first_order_fails=fails, first_order_fails_a=fails_a)
+                          theta_dag_lnA=tdag[0], theta_dag_n=tdag[1], included=included, included_3sigma=included3, first_order_fails=fails, first_order_fails_a=fails_a)
             for K in ks:
                 bh = predict(influence.template(xa[n_truth:n_alt], fid[n_truth:n_alt], K), (m_alt_d[:K] - m_fid_d[:K]).mean(0) / sigma)
                 fl = {w: influence.validity_flag(I_r[w], bh["infl_" + w], floors[w]) for w in ("a", "b")}
@@ -165,12 +197,14 @@ from msbi import io as _io
 CASE = ["field", "N", "summary", "theta0_idx", "profile", "amp"]
 
 
-def load_m4(root, experiment="wp2inf", design="paired"):
+def load_m4(root, experiment="wp2inf", design="paired", where=None):
     """Concatenated prediction table of one template design ('paired' or 'unpaired'; with the true |b|, relative error and component
     sign agreement) and the band table."""
     tabs, bands = [], []
     for d in _io.list_runs(root, experiment):
         r = _io.load_run(d)
+        if where is not None and not where(r.config):
+            continue
         tabs.append(r.table)
         bands.append(pd.read_parquet(d / "bands.parquet"))
     t = pd.concat(tabs, ignore_index=True)
