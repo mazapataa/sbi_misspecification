@@ -186,6 +186,8 @@ Python 3.13. Pins in `requirements.txt`. All of these were installed together an
 - CUDA is not verified.
 - MPS was verified only for CNN training steps on synthetic data.
 
+**Environment (28 Dec 2026).** The user's machine now uses the conda env `msbi` (miniforge, Python 3.14.11). Create it with `conda env create -f environment.yml`, then `pip install -r requirements-lock-macos-arm64.txt` and `pip install -e .`. `requirements-lock-macos-arm64.txt` is the exact pin set for this machine; `requirements.txt` is the Linux/3.13 set.
+
 **Measured throughput** (`results/bench/bench.json`):
 
 | Quantity | Value |
@@ -216,3 +218,13 @@ Decision of 23 Dec 2026: all toy-model work runs locally on the Mac (CPU, plus M
 - Before any batch: run `scripts/bench.py` there, then re-scale PLAN's compute table.
 
 **Best use.** Wide, embarrassingly parallel sweeps: the M2 WP1 grid, M3 seeds, M4 influence cases, M7 held-out evaluation, and the optional 128²/256² extensions. The Mac with MPS remains the better place for CNN training.
+
+## 9. Git workflow (decided 28 Dec 2026)
+
+- One branch per milestone or fix, made from `main`.
+- Push the branch when stopping for review.
+- Merge with `--no-ff` only after the user accepts, then tag the merge (annotated tag, e.g. `m5`). Push tags with `git push origin --tags`.
+- Never force-push `main`.
+- Every report gives the branch and the commit hash.
+- Existing tags: `dp1` = 2355d9a, `m4` = ab47d0a, `m4b` = d4f29b5, `dp2` = 4bec63f. M5 is not tagged until its review is accepted.
+- No CI (decided 28 Dec 2026).
