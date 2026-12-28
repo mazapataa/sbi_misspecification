@@ -186,7 +186,7 @@ Python 3.13. Pins in `requirements.txt`. All of these were installed together an
 - CUDA is not verified.
 - MPS was verified only for CNN training steps on synthetic data.
 
-**Environment (28 Dec 2026).** The user's machine now uses the conda env `msbi` (miniforge, Python 3.14.11). Create it with `conda env create -f environment.yml`, then `pip install -r requirements-lock-macos-arm64.txt` and `pip install -e .`. `requirements-lock-macos-arm64.txt` is the exact pin set for this machine; `requirements.txt` is the Linux/3.13 set.
+**Environment (28 Dec 2026).** Work still runs from the project `.venv` (Python 3.14, the pins of `requirements-lock-macos-arm64.txt`). The conda env `msbi` (`environment.yml`, miniforge) exists but is empty: packages were not installed into it, because PyPI timed out from this machine. When it is populated, create it with `conda env create -f environment.yml`, then `pip install -r requirements-lock-macos-arm64.txt` and `pip install -e .`, and update this paragraph. `requirements.txt` is the Linux/3.13 set.
 
 **Measured throughput** (`results/bench/bench.json`):
 
