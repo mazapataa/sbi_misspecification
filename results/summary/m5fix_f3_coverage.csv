@@ -1,0 +1,9 @@
+summary,case,hpd68,tarp68,se68,hpd95,tarp95,se95,fail,fail_tarp,post_sd_lnA,post_sd_n,z_std_lnA,z_std_n
+ps,"old seed0, pre-fix sims",0.6736,0.6776,0.0066,0.9506,0.9436,0.0031,False,False,0.1968,0.1236,1.012,1.0011
+ps,"old seed0, normalized sims",0.7648,0.6978,0.0066,0.9702,0.9618,0.0031,True,False,0.1981,0.1239,0.8047,0.9785
+ps,"new seed0, normalized sims",0.7028,0.6714,0.0066,0.9542,0.9486,0.0031,True,False,0.1472,0.1235,0.9978,0.9821
+ps,"old 3-seed ensemble, pre-fix sims",0.6766,0.6632,0.0066,0.9522,0.9404,0.0031,False,False,0.1923,0.1228,1.0342,1.0031
+l1,"old seed0, pre-fix sims",0.6396,0.6452,0.0066,0.9416,0.9294,0.0031,True,True,0.1797,0.1192,1.0695,1.0309
+l1,"old seed0, normalized sims",0.6298,0.6526,0.0066,0.899,0.936,0.0031,True,True,0.1796,0.1183,0.8723,1.1227
+l1,"new seed0, normalized sims",0.654,0.641,0.0066,0.9454,0.9358,0.0031,True,True,0.1154,0.1217,1.042,1.0412
+l1,"old 3-seed ensemble, pre-fix sims",0.6642,0.6526,0.0066,0.9466,0.9372,0.0031,False,True,0.1853,0.1201,1.0269,1.0182

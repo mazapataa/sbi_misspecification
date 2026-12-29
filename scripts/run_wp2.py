@@ -48,7 +48,7 @@ def run_one(args):
     for dd in io.list_runs(ROOT / "results", cfg["npe_experiment"]):
         r = io.load_run(dd)
         c = r.config
-        if (c["field"], c["N"], c["summary"]) == (field, N, summary):
+        if (c["field"], c["N"], c["summary"]) == (field, N, summary) and c["seed"] in cfg.get("npe_members", [c["seed"]]):
             members[c["seed"]] = dd
     ens = npe.EnsemblePosterior([npe.load_posterior(members[s], prior) for s in sorted(members)])
     th0 = np.random.default_rng(cfg["theta0_seed"]).uniform(cfg["theta0_box"]["lo"], cfg["theta0_box"]["hi"], (cfg["n_theta0"], 2))
