@@ -175,6 +175,11 @@ Status (27 Dec 2026): done; stopped at the end of M5 with the tables in notebook
 - [x] Extend `notebooks/05_wp2_influence`, or add `05b_wp2_cnn`.
 - **Acceptance:** CNN posteriors pass coverage; results tables are saved.
 
+### m5-fix (28 Dec 2026; branch `m5-fix`, awaiting the user's review; CLAUDE.md §3f)
+
+- [x] F1 artifact confirmed (mean(ln x) = −σ²(θ)/2, s.d. 3e-8). [x] F2 per-map normalization of every lognormal map, with a test. [x] F3: pre-registered criterion **not met** (ln A posterior s.d. −23% PS, −38% ℓ1; several M4 median errors outside the committed intervals); the rerun of the lognormal cells of M4/M4b **waits for the user**. [x] F4: M5 rerun on normalized maps (3 MPS seeds + 1 CPU seed). [x] F5: raw-variable estimator (a) does not lower the (a)-(b) floor (0.168 against 0.155).
+- [ ] Decision for the user: rerun the lognormal cells of M4/M4b (N = 64 and 128, PS and ℓ1; about 5 min per M4 cell, NPEs 3 seeds × 4 cells ≈ 30 min) on normalized maps? The Gaussian-field cells are unaffected.
+
 ### M6: WP3 regime diagnosis, analytic grid (days 13–15)
 
 - [ ] `regimes.py`: the location-model generator; the exact p-values; classifiers C1 (two checks), C2 (two checks plus influence feature) and C3 (gradient boosting on labelled simulations, as an upper reference); routing remedies (prior widening τ→3τ, a contamination-model posterior, no change).

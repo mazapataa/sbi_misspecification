@@ -1,0 +1,7 @@
+design,K,subset,n_cases,n_fail,hit_rate,hit_lo,hit_hi,false_alarm,fa_lo,fa_hi,set
+paired,1,all,525,0,,,,0.0057,0.0,0.0133,primary: 3 MPS seeds pooled
+paired,5,all,525,0,,,,0.0019,0.0,0.0057,primary: 3 MPS seeds pooled
+paired,25,all,525,0,,,,0.0038,0.0,0.0095,primary: 3 MPS seeds pooled
+paired,1,all,175,0,,,,0.0,0.0,0.0,cross-check: CPU seed 0
+paired,5,all,175,0,,,,0.0,0.0,0.0,cross-check: CPU seed 0
+paired,25,all,175,0,,,,0.0,0.0,0.0,cross-check: CPU seed 0
