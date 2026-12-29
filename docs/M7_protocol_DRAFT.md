@@ -4,7 +4,7 @@ Status: a draft for the user's review. **No M7 experiment has been run, and `con
 
 ## 0. What M7 is (PLAN.md)
 
-Apply remedy comparison to the field testbeds (field summaries, M4/M5 influence maps); add always-on baselines; **load the sealed held-out family for the first time** and re-run the H1 and H2 evaluations and the remedy rows on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
+Apply remedy comparison to the field testbeds (field summaries, M4/M5 influence maps); **load the sealed held-out family for the first time** and re-run the H1 and H2 evaluations and the remedy rows on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
 
 The M7 work has two parts that must stay separate:
 - **Part A (development fields; no sealed file).** WP3 on the testbeds with the development profiles S1–S5/T1/O1. Used to fix the field regimes, the classifiers and the remedies **before** the sealed family is touched.
