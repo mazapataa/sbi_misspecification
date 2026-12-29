@@ -157,6 +157,13 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 
 **Disclosure.** A smoke run of `run_wp3.py` (69 s) was executed once before this section was written, to test the code; its results were deleted unread (`results/wp3` removed), and the rule above was written without having seen any of them.
 
+## 3i. M6 outcome and DP3 (28 Dec 2026; branch `m6-wp3`)
+
+- **DP3:** the rule does not fire (C2 balanced accuracy over the detectable scenarios 0.846 [0.832, 0.859] ≥ 0.8). **The user chose Continue to M7.**
+- **H3 classification clause: met pooled; heterogeneous** (62% of detectable scenarios individually reach 0.8). Per-class recall intervals are the scenario bootstrap (`results/summary/m6_recall_bootstrap.csv`, B = 2000, seed 0); Wilson intervals are not used for inference.
+- **Influence feature: UNTESTABLE in the location model.** b̂ is a deterministic function of the sample variance s² (Spearman ρ = 1.000 for s² > 1; the flag |b̂| ≥ 0.3 is exactly a threshold on s²; C1 and C2 give the same label on 99.2–99.4% of datasets). It is to be tested in M7 with templates from paired simulator runs (user decision). (`scripts/diagnostics/m6_evidence.py`.)
+- **Routing clause: falsified for C1/C2.** Routing by C1/C2 is worse than always-robust in mean |error| by 0.098 [0.065, 0.135]; coverage error is a tie (+0.002 [−0.001, +0.004]). Decomposition: true-D1 datasets routed away from robust contribute +0.130 (133% of the gap); D2 widening saves 0.026. C3 beats always-robust but at an A1 recall of 0.803.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
