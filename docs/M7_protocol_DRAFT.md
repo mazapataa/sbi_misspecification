@@ -1,10 +1,10 @@
 # M7 protocol: DRAFT (28 Dec 2026; branch `m7-heldout`; nothing here has been run)
 
-Status: a draft for the user's review. **No M7 experiment has been run, and `configs/heldout.yaml` and `configs/heldout_pixel.yaml` have not been opened.** Two items are marked **OPEN — user decision** and are deliberately unresolved. Everything below reuses code and thresholds that already exist; where a piece is missing it is listed under "To build". Labels: SOURCED (a file or run), INFERRED (reasoning), SPECULATIVE.
+Status: a draft for the user's review. **No M7 experiment has been run, and `configs/heldout.yaml` and `configs/heldout_pixel.yaml` have not been opened.** The two user decisions it once left open are resolved (routing withdrawn 28 Dec 2026; the field remedy is template-corrected). Everything below reuses code and thresholds that already exist; where a piece is missing it is listed under "To build". Labels: SOURCED (a file or run), INFERRED (reasoning), SPECULATIVE.
 
 ## 0. What M7 is (PLAN.md)
 
-Apply remedy comparison to the field testbeds (field summaries, M4/M5 influence maps); add always-on baselines; **load the sealed held-out family for the first time** and re-run the H1, H2 and H3 evaluations on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
+Apply remedy comparison to the field testbeds (field summaries, M4/M5 influence maps); add always-on baselines; **load the sealed held-out family for the first time** and re-run the H1 and H2 evaluations and the remedy rows on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
 
 The M7 work has two parts that must stay separate:
 - **Part A (development fields; no sealed file).** WP3 on the testbeds with the development profiles S1–S5/T1/O1. Used to fix the field regimes, the classifiers and the remedies **before** the sealed family is touched.
@@ -19,7 +19,7 @@ Analogue of each location-model regime (INFERRED mapping; the first column is th
 | Class | Location-model regime | Field analogue | How it is simulated |
 |---|---|---|---|
 | A1 well specified | μ ~ prior, clean | observation from the training simulator at θ ~ prior | `simulate.prior_summaries` at θ drawn from the prior box (the M3 test-set recipe, fresh seed tag) |
-| D2 prior-misspecified | μ = ±offset·τ | θ_true outside the training prior's bulk | θ_true at 4τ-analogue offsets from the prior centre but inside the widened box so the posterior is defined (OPEN detail: the box is ln A ∈ [−1, 1], n ∈ [1, 3]; "outside the bulk" means within ~5% of the edge). Needs a stated rule before running |
+| D2 prior-misspecified | μ = ±offset·τ | θ_true outside the training prior's bulk | θ_true at 4τ-analogue offsets from the prior centre but inside the widened box so the posterior is defined (detail, resolved by the Part A D2 truths at 1.25× and 1.5× the half-width: the box is ln A ∈ [−1, 1], n ∈ [1, 3]; "outside the bulk" means within ~5% of the edge). Needs a stated rule before running |
 | D1 absorbed | contamination: shift absorbed by μ, variance excess detectable | an absorbed discrepancy: the T1 (pure tilt) and S1–S4 profiles at amplitudes giving 0.3–2σ bias | profile-multiplied P(k) on the generating Gaussian field (`discrepancy.get(name, m)`), as in WP1/M4 |
 | D3 detectable but harmless | y shift, uninformative channel | a discrepancy in a direction the posterior ignores: O1 (orthogonal to the model at the given k_max) at amplitudes that raise GoF | O1 profile, same machinery |
 
@@ -62,22 +62,22 @@ b̂ = I(x_obs) · Δ̂_K,  with Δ̂_K = mean of K paired differences (alternati
 
 ## 3. Remedies and policies
 
-Classifiers (definitions fixed in CLAUDE.md §3h; **not changed**): C1 (two checks), C2 (lookup on prior flag, model flag, influence flag, fitted on independent training simulations pooled over the severity grid with equal class weights), C3 (gradient boosting, upper reference).
+~~Classifiers C1–C3 (CLAUDE.md §3h) and the routed policies are withdrawn: M7 does not route (28 Dec 2026). See CLAUDE.md §3j.~~
 
 Remedies (the matching remedy per class: A1 none, D2 prior widening, D1 robust, D3 none):
 - **none:** the unchanged amortized posterior.
 - **widen:** retrain the NPE on the prior box widened by 3× about its centre (the field analogue of τ → 3τ; ln A ∈ [−3, 3], n ∈ [−1, 5]). Reweighting the unchanged posterior is not used: it is invalid outside the training box.
-- **robust (OPEN — user decision (ii)):** the field analogue of the contamination posterior. Candidates, not chosen:
+- **robust: RESOLVED: template-corrected (user, 28 Dec 2026).** The field analogue of the contamination posterior; candidates were:
   1. *Template-corrected posterior:* shift the summary by the paired-template estimate (x_obs − Δ̂_K) and use the unchanged NPE (a bias correction using the K paired runs).
   2. *Summary alignment (MMD):* the PLAN.md baseline, an MMD penalty between simulated and observed summary batches, trained in torch (CPU for flow, MPS for the CNN).
   3. *Scale-cut:* drop the scales the checks flag (known to fail in WP1, §3 pilot 82–90% residual bias; included only as a reference).
   4. *Robust NPE* (Ward et al. 2022, listed in `reference/proposal.md`): optional, only if time allows (PLAN.md).
-  **OPEN — user decision (ii): which of 1–3 is "the field robust remedy" used in the always-robust policy.**
-- **Always-on policies:** always-none, always-widen, always-robust, plus the oracle (true class known). Routed policies: C1, C2, C3.
+  **RESOLVED: template-corrected (user, 28 Dec 2026): candidate 1 is the field robust remedy; 2 and 3 are not run.**
+- ~~Always-on policies (always-none, always-widen, always-robust, oracle) and routed policies C1, C2, C3~~: withdrawn (CLAUDE.md §3j); remedies are compared one by one.
 
 **RESOLVED: withdrawn, M7 does not route (user, 28 Dec 2026).** Original text kept for the record: cost-sensitive routing, yes or no. M6 found routing by C1/C2 loses to always-robust because true-D1 datasets routed away from robust cost +0.130 (133% of the 0.098 gap) while D2 widening saves only 0.026 (SOURCED: `scripts/diagnostics/m6_evidence.py`). Cost-sensitive routing would route to "robust" unless the evidence for another class exceeds a loss-weighted threshold (a decision-theoretic rule on the class probabilities). It changes C2's decision rule, not its features, and it would have to be fitted on development data only. **If "no": the policies are exactly those of M6 and the routing clause is tested as written. If "yes": the cost matrix and its fitting data must be fixed and registered in CLAUDE.md before Part A is run, and the H3 routing clause is judged against always-robust with the same costs.**
 
-Metrics (as in M6): mean |posterior-mean error| in posterior-s.d. units and coverage error (mean of |HPD68 − 0.68| and |HPD95 − 0.95|), equal-weight mean over the four classes, per scenario; paired differences against the best always-on remedy with a bootstrap over scenarios (B = 2000, seed 0). Recall intervals: scenario bootstrap, not Wilson (§3i).
+Metrics: mean |posterior-mean error| in posterior-s.d. units and coverage error (HPD68 − 0.68, HPD95 − 0.95), reported as per-class paired differences between remedies with cluster or case bootstrap intervals (§4.4 remedy rows). The M6 four-class comparison against the best always-on remedy is withdrawn.
 
 ## 4. Held-out protocol (Part B)
 
@@ -143,7 +143,7 @@ Reporting: every table lists the development value next to the held-out value; v
 |---|---|---|
 | Seal verification | < 1 min | hashing and one pytest module |
 | Part A: field class simulators + checks + Monte Carlo nulls (20,000 per field type, N, summary; 4 cells; PS/ℓ1) | 15–25 min | the M2 null took 6–98 s per cell at 8 workers (`gofnull` meta); the prior-predictive null adds one more per cell |
-| Part A: paired-template b̂, map (b), C1/C2/C3 fit and test on the grid | 20–40 min | M4 cell ≈ 4–5 min on 4 processes (`results/wp2inf` meta: 210–320 s per cell); one cell per (field, N, summary) = 8 cells ≈ 35 min; classifiers are seconds (M6 grid: 70 s) |
+| ~~Part A: paired-template b̂, map (b), classifier fit and test on the grid~~ (withdrawn; Part A took 2,841 s and the mixture 931 s) | 20–40 min | M4 cell ≈ 4–5 min on 4 processes (`results/wp2inf` meta: 210–320 s per cell); one cell per (field, N, summary) = 8 cells ≈ 35 min; classifiers are seconds (M6 grid: 70 s) |
 | Part A: remedies (widen: NPE retraining on the 3× box) | 8 cells × 3 seeds ≈ 30–40 min | M3: 24 NPEs in 18 min wall (4 jobs); 12 lognormal in 7.5 min |
 | Part A: θ-dependent GoF null grid (§1) — **not required under the M7 design (remedy comparison, no routing; user decision 28 Dec)**; the numbers are kept for reference | one grid point (20,000 replicates, PS, 4 workers): 4.2 s (Gaussian N = 64), 8.6 s (Gaussian N = 128), 5.4 s (lognormal N = 64), 12.5 s (lognormal N = 128), measured by `scripts/diagnostics/gof_null_gridpoint_runtime.py`; total = points × these (grid size not yet fixed; e.g. 100 points ≈ 7, 14, 9 and 21 min for the four cells, 51 min in all, one summary) | measured, one point per cell |
 | Part A: robust remedy | template-corrected: ~0 (reuses b̂); MMD alignment: 10–30 min per configuration on CPU (SPECULATIVE; no measurement exists) | depends on decision (ii) |
@@ -160,5 +160,5 @@ All runs go in the background with logs under `results/<exp>/<run_id>/log.txt` (
 ## 7. Questions for the user before M7 starts
 
 1. ~~User decision (i): cost-sensitive routing~~ — resolved: withdrawn, no routing (28 Dec 2026).
-2. **OPEN — user decision (ii):** the field "robust" remedy (section 3).
+2. ~~User decision (ii): the field "robust" remedy~~ — resolved: template-corrected (28 Dec 2026).
 3. The D2 field analogue (how far outside the prior's bulk, inside the box) and the severity grid for Part A (section 1).
