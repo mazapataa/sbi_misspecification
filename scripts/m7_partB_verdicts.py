@@ -11,6 +11,7 @@ m7_mix50_dev.py), with the held-out family in place of S1-S5/T1 (`profiles`). No
 Reads no sealed file.
 """
 import argparse
+import json
 import sys
 from pathlib import Path
 
@@ -55,6 +56,84 @@ def nonfinite(df):
     return int((~np.isfinite(df.select_dtypes("number").to_numpy(dtype=float))).sum()) if df is not None and len(df) else 0
 
 
+def nonfinite_report(tables):
+    """Non-finite counts per derived table; the half-step gamma^2 column is counted apart: it is NaN by design for N > 128 (the h/2 check
+    runs only for N <= 128), and any NaN there at N <= 128 is counted as genuine."""
+    out = {}
+    for k, v in tables.items():
+        if not isinstance(v, pd.DataFrame):
+            continue
+        if k == "geometry" and "gamma2_h2" in v:
+            by_design = int((v.gamma2_h2.isna() & (v.N > 128)).sum())
+            out[k] = nonfinite(v) - by_design
+            out["geometry: gamma2_h2, by design (N > 128)"] = by_design
+        else:
+            out[k] = nonfinite(v)
+    return out
+
+
+RAW_M4_COLS = ["bhat_lnA", "bhat_n", "btrue_lnA", "btrue_n", "sigma_lnA", "sigma_n"]
+RAW_M7_COLS = ["err_lnA", "err_n", "f_hpd", "mean_lnA", "mean_n", "sigma_lnA", "sigma_n"]
+
+
+def raw_nonfinite_wp1(exp, root=ROOT / "results"):
+    """Non-finite values in the raw simulated summaries (every setting x map) of a WP1 experiment."""
+    from msbi import io
+    n, runs = 0, 0
+    for d in io.list_runs(root, exp):
+        r = io.load_run(d)
+        runs += 1
+        n += sum(int((~np.isfinite(r.arrays[k])).sum()) for k in ("ps", "peaks", "l1") if k in r.arrays)
+    if not runs:
+        raise FileNotFoundError(f"no runs of {exp}")
+    return n
+
+
+def raw_nonfinite_table(exp, cols, root=ROOT / "results", where=None, meta_key=None):
+    """Non-finite values in the per-case / per-observation columns of every run of an experiment (plus the run's own non-finite count)."""
+    from msbi import io
+    n, runs = 0, 0
+    for d in io.list_runs(root, exp):
+        r = io.load_run(d)
+        if where is not None and not where(r.config):
+            continue
+        runs += 1
+        n += int((~np.isfinite(r.table[[c for c in cols if c in r.table]].to_numpy(dtype=float))).sum())
+        if meta_key:
+            n += int(r.meta.get(meta_key, 0) or 0)
+    if not runs:
+        raise FileNotFoundError(f"no runs of {exp}")
+    return n
+
+
+class AmplitudeCopyError(RuntimeError):
+    pass
+
+
+def dedupe_amplitude_free(t, names, key=("field", "N", "summary", "theta0_idx", "profile", "design", "K", "method")):
+    """Amplitude-free profiles (the pixel family) are simulated at every m of the grid. Their copies must be bitwise identical; keep m = 1.0
+    only. Raises AmplitudeCopyError if a copy differs or m = 1.0 is missing. Other profiles are returned unchanged."""
+    m = t.profile.isin(list(names))
+    if not m.any():
+        return t
+    sub = t[m]
+    key = [k for k in key if k in sub.columns]
+    cols = [c for c in sub.columns if c not in key and c != "amp"]
+    ref = sub[sub.amp == 1.0].set_index(key).sort_index()
+    if ref.empty:
+        raise AmplitudeCopyError(f"amplitude-free profiles {sorted(set(sub.profile))}: no m = 1.0 rows")
+    for a, g in sub.groupby("amp"):
+        x = g.set_index(key).sort_index()
+        if not x.index.equals(ref.index):
+            raise AmplitudeCopyError(f"m = {a}: cases differ from m = 1.0")
+        for c in cols:
+            u, v = x[c].to_numpy(), ref[c].to_numpy()
+            same = np.array_equal(u, v, equal_nan=True) if np.issubdtype(u.dtype, np.floating) and np.issubdtype(v.dtype, np.floating) else bool((u == v).all())
+            if not same:
+                raise AmplitudeCopyError(f"m = {a}: column {c} is not bitwise identical to m = 1.0")
+    return pd.concat([t[~m], sub[sub.amp == 1.0]], ignore_index=True)
+
+
 # ------------------------------------------------------------------------------------------------------------------------------
 # tables (same schema for dev CSVs and held-out computation)
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -70,38 +149,61 @@ def dev_tables():
     cf = r("m5fix_wp2_cnn_flag_v2.csv")
     t["cnn_flag"] = cf[cf.set.str.startswith("primary")]
     t["residual"], t["pstar"] = r("m7_dev_44_residual.csv"), r("m7_dev_44_pstar_groups.csv")
+    pa = r("m7_dev_pstar_per_cell.csv")
+    t["pstar_all_K5"] = pa[pa.K == 5]
     t["widen_cases"] = r("m7_dev_44_widen_cases.csv")
     pdif = r("m7_dev_paired_differences.csv")
     t["widen_pooled"] = pdif[(pdif.a == "widen") & (pdif.b == "none") & (pdif.metric == "err") & pdif.cls.isin(["A1", "D1", "O1"])]
     t["mix50"] = r("m7_dev_mix50_row.csv")
+    t.update(dev_raw_counts())
     return t
 
 
-def h1_tables(exp_phys, exp_ctrl, profiles, root=ROOT / "results"):
+def dev_raw_counts(root=ROOT / "results"):
+    """Raw non-finite counts of the dev runs behind the dev CSVs (absent runs are skipped, and their rows are then not gated)."""
+    out = {}
+    for k, fn in (("raw_nf_wp1", lambda: raw_nonfinite_wp1("wp1", root)), ("raw_nf_wp1c", lambda: raw_nonfinite_wp1("wp1c", root)),
+                  ("raw_nf_h2", lambda: raw_nonfinite_table("wp2inf", RAW_M4_COLS, root)),
+                  ("raw_nf_cnn", lambda: raw_nonfinite_table("m5fix_cnninf", RAW_M4_COLS, root, where=lambda c: c.get("cnn", "").startswith("mps"))),
+                  ("raw_nf_m7", lambda: raw_nonfinite_table("m7dev", RAW_M7_COLS, root, meta_key="non_finite")),
+                  ("raw_nf_mix", lambda: raw_nonfinite_table("m7mix", ["errA_none", "errD_none", "errA_corr", "errD_corr", "errA_mix50", "errD_mix50", "sD_lnA", "sD_n"],
+                                                             root, where=lambda c: c.get("experiment") == "m7dev", meta_key="non_finite"))):
+        try:
+            out[k] = fn()
+        except FileNotFoundError:
+            pass
+    return out
+
+
+def h1_tables(exp_phys, exp_ctrl, profiles, root=ROOT / "results", amplitude_free=()):
     from msbi import evidence
     old = evidence.BARYON_LIKE
     evidence.BARYON_LIKE = list(profiles)                # the held-out family takes the place of S1-S5 in the H1 tables
     try:
         df, boots, profs = evidence.load_wp1(root, exp_phys)
         dc, bc, pc = evidence.load_wp1(root, exp_ctrl)
-        return dict(geometry=df[df.profile.isin(profiles)], hos=evidence.hos_over_ps(df, boots, profs),
+        for x in (df, dc):                                          # WP1 runs one amplitude per profile: no copies may exist
+            if x.duplicated(["field", "N", "summary", "profile"]).any():
+                raise AmplitudeCopyError("duplicated WP1 rows")
+        return dict(raw_nf_wp1=raw_nonfinite_wp1(exp_phys, root), raw_nf_wp1c=raw_nonfinite_wp1(exp_ctrl, root),geometry=df[df.profile.isin(profiles)], hos=evidence.hos_over_ps(df, boots, profs),
                     area=evidence.corrected_area_falsifier(dc, bc, pc))
     finally:
         evidence.BARYON_LIKE = old
 
 
-def h2_tables(exp, root=ROOT / "results"):
+def h2_tables(exp, root=ROOT / "results", amplitude_free=()):
     from msbi import wp2
     tp, _ = wp2.load_m4(root, experiment=exp, design="paired")
     tu, _ = wp2.load_m4(root, experiment=exp, design="unpaired")
+    tp, tu = dedupe_amplitude_free(tp, amplitude_free), dedupe_amplitude_free(tu, amplitude_free)
     me = wp2.median_error_table(tp, B=500)
     mu = wp2.median_error_table(tu, B=500)
     diff = pd.DataFrame([wp2.paired_difference(tp, a, b, K) for K in (1, 5, 25) for a in ("infl_a", "infl_b") for b in ("direct", "fisher")])
     flag = pd.concat([wp2.flag_v2_table(tp, K=K, design="paired", B=500) for K in (1, 5, 25)])
-    return dict(h2_median=me, h2_unpaired=mu, h2_diff=diff, h2_flag=flag)
+    return dict(h2_median=me, h2_unpaired=mu, h2_diff=diff, h2_flag=flag, raw_nf_h2=raw_nonfinite_table(exp, RAW_M4_COLS, root))
 
 
-def cnn_tables(exp, names=("mps_seed0", "mps_seed1", "mps_seed2"), root=ROOT / "results"):
+def cnn_tables(exp, names=("mps_seed0", "mps_seed1", "mps_seed2"), root=ROOT / "results", amplitude_free=()):
     from msbi import wp2
     tabs = []
     for n in names:
@@ -111,9 +213,9 @@ def cnn_tables(exp, names=("mps_seed0", "mps_seed1", "mps_seed2"), root=ROOT / "
             continue
         t["included"] = t["included_3sigma"]
         t["field"] = f"lognormal|{n}"
-        tabs.append(t)
+        tabs.append(dedupe_amplitude_free(t, amplitude_free))
     tp = pd.concat(tabs, ignore_index=True)
-    return dict(cnn_median=wp2.median_error_table(tp, B=500),
+    return dict(raw_nf_cnn=raw_nonfinite_table(exp, RAW_M4_COLS, root, where=lambda c: c.get("cnn") in names),cnn_median=wp2.median_error_table(tp, B=500),
                 cnn_flag=pd.concat([wp2.flag_v2_table(tp, K=K, design="paired", B=300) for K in (1, 5, 25)]).query("subset == 'all'"))
 
 
@@ -122,6 +224,7 @@ def remedy_tables(m7_exp, root=ROOT / "results"):
     import make_m7_summary as M
     M.EXP = m7_exp
     t, nf_runs = M.load()
+    raw_m7 = int(nf_runs) + int((~np.isfinite(t[RAW_M7_COLS].to_numpy(dtype=float))).sum())
     t = M.add_inclusion(t)
     rng = np.random.default_rng(0)
     # (i) residual bias vs floor (scripts/diagnostics/m7_44_stats.py)
@@ -147,6 +250,7 @@ def remedy_tables(m7_exp, root=ROOT / "results"):
     out = dict(residual=pd.DataFrame(rows))
     # (ii) p* per group with gain >= 0.3 at K = 5
     ps = M.pstar_tables(t)
+    out["pstar_all_K5"] = ps[ps.K == 5].copy() if len(ps) else ps
     out["pstar"] = ps[(ps.K == 5) & (ps.gain >= PSTAR_MIN_GAIN)].copy() if len(ps) else ps
     # (iii) widen: D2 per truth x cell, and the pooled paired differences on A1, D1, O1
     d2 = t[t.cls == "D2"]
@@ -160,7 +264,9 @@ def remedy_tables(m7_exp, root=ROOT / "results"):
     pdif = M.paired_diffs(t)
     out["widen_pooled"] = pdif[(pdif.a == "widen") & (pdif.b == "none") & (pdif.metric == "err") & pdif.cls.isin(["A1", "D1", "O1"])]
     out["mix50"] = mix50_table(m7_exp, root)
-    out["non_finite_in_runs"] = nf_runs
+    out["raw_nf_m7"] = raw_m7
+    out["raw_nf_mix"] = raw_nonfinite_table("m7mix", ["errA_none", "errD_none", "errA_corr", "errD_corr", "errA_mix50", "errD_mix50", "sD_lnA", "sD_n"],
+                                            root, where=lambda c: c.get("experiment") == m7_exp, meta_key="non_finite")
     return out
 
 
@@ -197,7 +303,8 @@ def mix50_table(m7_exp, root=ROOT / "results"):
     d_p = res["mix50"][0] - min(res["none"][0], res["corr"][0])
     d_b = res["mix50"][1] - np.minimum(res["none"][1], res["corr"][1])
     rows.append(dict(item="max-loss(mix50) - min(max-loss(none), max-loss(corr))", value=d_p, lo=np.percentile(d_b, 2.5), hi=np.percentile(d_b, 97.5)))
-    worst = max(abs(r["value"]) for r in rows if "error at" in r["item"])
+    errs = np.array([r["value"] for r in rows if "error at" in r["item"]], dtype=float)
+    worst = float(np.max(np.abs(errs))) if np.isfinite(errs).all() else np.nan       # never a Python max over NaN
     rows.append(dict(item="max |coverage error| over pi and level", value=worst, lo=np.nan, hi=np.nan))
     return pd.DataFrame(rows)
 
@@ -308,23 +415,35 @@ def v_h2_flag_cnn(t):
     return _flag(t["cnn_flag"], "CNN")
 
 
+def _nf(df, cols):
+    return int((~np.isfinite(df[cols].to_numpy(dtype=float))).sum()) if len(df) else 0
+
+
 def v_resid(t):
     r = t["residual"]
     r = r[r.min_initial_bias == RESID_MIN_BIAS]
-    if not len(r) or not np.isfinite(r.residual.iloc[0]):
-        return "no groups with initial bias >= 0.5 sigma", "UNDEFINED"
+    if not len(r):
+        return "no row for groups with initial bias >= 0.5 sigma", "UNDEFINED"
+    k = _nf(r, ["residual", "floor"])
     r = r.iloc[0]
     stat = (f"residual {r.residual:.3f} vs floor {r.floor:.3f} + 0.05 (n = {int(r.n_groups)}); margin {r.margin:+.3f} "
             f"[{r.get('margin_lo', np.nan):+.3f}, {r.get('margin_hi', np.nan):+.3f}] (interval reported; point-estimate rule, user 29 Dec)")
+    if k:
+        return stat, f"UNDEFINED ({k} non-finite values)"
     return stat, ("PASS" if r.residual <= r.floor + RESID_MARGIN else "FAIL")
 
 
 def v_pstar(t):
     p = t["pstar"]
-    if not len(p):
+    pa = t.get("pstar_all_K5", p)
+    k = _nf(pa, ["gain", "harm"]) + _nf(p, ["pstar", "gain", "harm"])         # gain <= 0 gives p* = NaN by design; those groups are not in p
+    if not len(p) and not k:
         return "no group with gain >= 0.3 sigma", "UNDEFINED"
     inside = ((p.pstar >= PSTAR_LO) & (p.pstar <= PSTAR_HI))
-    stat = f"{int(inside.sum())} of {len(p)} groups in [0.4, 0.6]; min {p.pstar.min():.3f}, median {p.pstar.median():.3f}, max {p.pstar.max():.3f}"
+    stat = (f"{int(inside.sum())} of {len(p)} groups in [0.4, 0.6]; min {p.pstar.min():.3f}, median {p.pstar.median():.3f}, max {p.pstar.max():.3f}"
+            if len(p) else "no finite group")
+    if k:
+        return stat, f"UNDEFINED ({k} non-finite values)"
     return stat, ("PASS" if inside.all() else "FAIL")
 
 
@@ -332,23 +451,39 @@ def v_widen(t):
     c, w = t["widen_cases"], t["widen_pooled"]
     if not len(c) or not len(w):
         return "no rows", "UNDEFINED"
-    a_ok = bool((c["diff"] < 0).all())
-    b_ok = bool(((w.lo >= -WIDEN_BAND) & (w.hi <= WIDEN_BAND)).all() and set(w.cls) == {"A1", "D1", "O1"})
+    k = _nf(c, ["diff", "lo", "hi"]) + _nf(w, ["diff", "lo", "hi"])
     s = (f"(a) {int((c['diff'] < 0).sum())} of {len(c)} negative (least negative {c['diff'].max():+.3f}); (b) "
          + ", ".join(f"{r.cls} {r['diff']:+.3f} [{r.lo:+.3f}, {r.hi:+.3f}]" for _, r in w.iterrows()))
+    if k:
+        return s, f"UNDEFINED ({k} non-finite values)"
+    a_ok = bool((c["diff"] < 0).all())
+    b_ok = bool(((w.lo >= -WIDEN_BAND) & (w.hi <= WIDEN_BAND)).all() and set(w.cls) == {"A1", "D1", "O1"})
     return s, ("PASS" if a_ok and b_ok else f"FAIL ((a) {'ok' if a_ok else 'fails'}, (b) {'ok' if b_ok else 'fails'})")
+
+
+MIX_COV = [f"{m} error at pi={pi}" for pi in (0, 0.25, 0.5, 0.75, 1) for m in ("c68", "c95")]
+MIX_LOSS = ["max-over-pi loss none", "max-over-pi loss corr", "max-over-pi loss mix50"]
+MIX_DIFF = "max-loss(mix50) - min(max-loss(none), max-loss(corr))"
 
 
 def v_mix(t):
     m = t["mix50"]
     if not len(m):
         return "no mixture run", "UNDEFINED"
-    v = m.set_index("item")
-    worst = v.loc["max |coverage error| over pi and level", "value"]
-    d = v.loc["max-loss(mix50) - min(max-loss(none), max-loss(corr))"]
-    s = (f"max |coverage error| {worst:.4f}; max-loss none {v.loc['max-over-pi loss none', 'value']:.3f}, corr {v.loc['max-over-pi loss corr', 'value']:.3f}, "
-         f"mix {v.loc['max-over-pi loss mix50', 'value']:.3f}; difference {d['value']:+.3f} [{d['lo']:+.3f}, {d['hi']:+.3f}]")
-    return s, ("PASS" if worst <= COV_TOL and d["value"] < 0 else "FAIL")
+    v = m.copy()
+    v["item"] = v["item"].astype(str).str.replace("pi=0.0", "pi=0", regex=False).str.replace("pi=1.0", "pi=1", regex=False)
+    v = v.set_index("item")["value"]
+    need = MIX_COV + MIX_LOSS + [MIX_DIFF]
+    missing = [x for x in need if x not in v.index]
+    vals = np.array([v.get(x, np.nan) for x in need], dtype=float)
+    k = int((~np.isfinite(vals)).sum())                                         # explicit check of every value, wherever a NaN sits
+    cov = vals[:len(MIX_COV)]
+    worst = float(np.max(np.abs(cov))) if np.isfinite(cov).all() else np.nan
+    s = (f"max |coverage error| {worst:.4f}; max-loss none {vals[10]:.3f}, corr {vals[11]:.3f}, mix {vals[12]:.3f}; difference {vals[13]:+.3f}"
+         + (f"; missing items {missing}" if missing else ""))
+    if k:
+        return s, f"UNDEFINED ({k} non-finite values)"
+    return s, ("PASS" if worst <= COV_TOL and vals[13] < 0 else "FAIL")
 
 
 ROWS = [("H1, clause 1 (detectability)", v_h1_detect), ("H1, tenfold clause", v_h1_tenfold), ("H1, area clause", v_h1_area),
@@ -358,7 +493,13 @@ ROWS = [("H1, clause 1 (detectability)", v_h1_detect), ("H1, tenfold clause", v_
         ("Remedy: equal-weight mixture (p = 0.5)", v_mix)]
 
 
+ROW_INPUTS = {"v_h1_detect": ["raw_nf_wp1"], "v_h1_tenfold": ["raw_nf_wp1"], "v_h1_area": ["raw_nf_wp1c"], "v_h2_acc": ["raw_nf_h2"],
+              "v_h2_acc_cnn": ["raw_nf_cnn"], "v_h2_comp": ["raw_nf_h2"], "v_h2_unpaired": ["raw_nf_h2"], "v_h2_flag": ["raw_nf_h2"],
+              "v_h2_flag_cnn": ["raw_nf_cnn"], "v_resid": ["raw_nf_m7"], "v_pstar": ["raw_nf_m7"], "v_widen": ["raw_nf_m7"], "v_mix": ["raw_nf_mix"]}
+
+
 def verdict_table(tables):
+    """One verdict per row. A row whose raw inputs (per map / case / observation) hold non-finite values is UNDEFINED whatever its statistic."""
     out = []
     for label, fn in ROWS:
         try:
@@ -367,29 +508,36 @@ def verdict_table(tables):
             s, v = f"table missing: {e}", "UNDEFINED"
         except Exception as e:                                         # noqa: BLE001  shown, never hidden
             s, v = f"{type(e).__name__}: {e}", "ERROR"
-        out.append(dict(row=label, check=fn.__name__, statistic=s, verdict=v))
+        raw = {k: tables[k] for k in ROW_INPUTS[fn.__name__] if k in tables}
+        k_raw = sum(int(x) for x in raw.values())
+        if k_raw > 0:
+            v = f"UNDEFINED ({k_raw} non-finite inputs)"
+        out.append(dict(row=label, check=fn.__name__, statistic=s, verdict=v, raw_nonfinite=k_raw if raw else None))
     return pd.DataFrame(out)
 
 
 def heldout_tables(suffix="", root=ROOT / "results"):
+    """Held-out tables from the Part B runs. A step that was not run leaves its rows UNDEFINED; an amplitude-copy mismatch aborts."""
     import run_m7_partB as P
+    meta = heldout_meta(suffix, root)
+    prof, af = meta["profiles"], meta.get("amplitude_free_profiles", [])
     t, nf = {}, {}
-    for name, fn in (("h1", lambda: h1_tables("wp1_ho" + suffix, "wp1c_ho" + suffix, _heldout_profiles(suffix, root), root)),
-                     ("h2", lambda: h2_tables("wp2inf_ho" + suffix, root)), ("cnn", lambda: cnn_tables(P.CNN_EXPERIMENT + suffix, root=root)),
+    for name, fn in (("h1", lambda: h1_tables("wp1_ho" + suffix, "wp1c_ho" + suffix, prof, root, af)),
+                     ("h2", lambda: h2_tables("wp2inf_ho" + suffix, root, af)), ("cnn", lambda: cnn_tables(P.CNN_EXPERIMENT + suffix, root=root, amplitude_free=af)),
                      ("remedy", lambda: remedy_tables("m7dev_ho" + suffix, root))):
         try:
             t.update(fn())
-        except (ValueError, FileNotFoundError, KeyError) as e:          # a step that was not run: its rows are UNDEFINED
+        except (ValueError, FileNotFoundError, KeyError) as e:
             nf[name] = f"not available: {type(e).__name__}: {e}"
     return t, nf
 
 
-def _heldout_profiles(suffix, root):
+def heldout_meta(suffix="", root=ROOT / "results"):
     import json
-    runs = sorted((root / ("m7partB" + suffix)).glob("*/meta.json"))
+    runs = sorted((root / ("m7partB" + suffix)).glob("*/meta.json"), key=lambda p: p.stat().st_mtime)
     if not runs:
         raise FileNotFoundError("no Part B run")
-    return json.loads(runs[-1].read_text())["profiles"]
+    return json.loads(runs[-1].read_text())
 
 
 def main(argv=None):
@@ -406,7 +554,9 @@ def main(argv=None):
         print("\nDEV verdicts (from the committed dev CSVs):")
         for _, r in dev.iterrows():
             print(f"  {r.row:42s} {r.verdict:40s} | {r.statistic}")
-        print("\nnon-finite values in the dev tables:", {k: nonfinite(v) for k, v in dev_tables().items()})
+        dt = dev_tables()
+        print("\nnon-finite values in the dev tables:", nonfinite_report(dt))
+        print("raw non-finite inputs of the dev runs:", {k: v for k, v in dt.items() if k.startswith("raw_nf")})
         return dev
     held, missing = heldout_tables(a.suffix)
     ho = verdict_table(held)
@@ -415,7 +565,13 @@ def main(argv=None):
     print("\nVERDICTS: dev | held-out")
     for _, r in both.iterrows():
         print(f"  {r.row:42s} dev: {r.dev_verdict:32s} held-out: {r.heldout_verdict}\n      dev value:      {r.dev_value}\n      held-out value: {r.heldout_value}")
-    print("\nnon-finite values in the held-out tables:", {k: nonfinite(v) if isinstance(v, pd.DataFrame) else v for k, v in held.items()})
+    print("\nnon-finite values in the held-out tables:", nonfinite_report(held))
+    print("raw non-finite inputs of the held-out runs:", {k: v for k, v in held.items() if k.startswith("raw_nf")})
+    meta = heldout_meta(a.suffix)
+    print("\nsentinel:", json.dumps(meta.get("sentinel", {})))
+    print(f"warnings captured during Part B ({sum(w['count'] for w in meta.get('warnings', []))} in all):")
+    for w in meta.get("warnings", []):
+        print(f"  {w['count']:6d}  {w['category']}: {w['message'][:150]}  [{w['location']}]")
     if missing:
         print("steps without results:", missing)
     return both

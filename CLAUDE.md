@@ -172,6 +172,7 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Whitened map-difference metric** (§3f D3, 28 Dec 2026): ‖(I_a − I_b)C^{1/2}‖_F / ‖I_b C^{1/2}‖_F replaces the unweighted norm as the headline.
 - **Influence feature untestable in M6** (§3i, 28 Dec 2026): b̂ is a deterministic function of s² in the location model; the test moves to M7 with paired-template b̂.
 - **Influence feature not tested on fields** (29 Dec 2026): redundant by construction (M6: ρ = 1 for s² > 1; flag = threshold on s²; C1 = C2 on 99.2–99.4%). DP3's 'test in M7' is superseded by the no-routing decision (28 Dec).
+- **Part B analysis fixes before opening (29 Dec):** raw non-finite propagation, NaN means UNDEFINED, dedupe of amplitude-free copies, hook sentinel.
 
 ## 3k. M7 Part A design (decision of 28 Dec 2026: remedy comparison, no routing) and its pre-registration (28 Dec 2026, before the Part A run)
 

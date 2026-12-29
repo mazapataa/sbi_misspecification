@@ -26,6 +26,10 @@ Order of operations (nothing below is reordered):
      (4 CNN seeds, M5_DIR=wp2cnn_norm); remedies run_m7_dev.py and run_m7_mixture.py. Frozen NPEs only; nothing is trained.
   5. results/m7partB/<run_id>/meta.json: commit, tags at HEAD, `git diff m7-dev --stat`, seal hashes, profile names, per-step wall
      times and the resolved configs. The verdicts are printed by scripts/m7_partB_verdicts.py.
+Before each step a sentinel (one fixed seed, every cell x summary of the step, in this process and in a spawned worker) checks that
+the base and O1 summaries equal the values computed before the hook existed (src/ = tag m7-dev) bitwise and that HPIX differs from base
+(relative difference > SENTINEL_RTOL); a failure is logged to meta.json and stops the run. Every warning of every process is recorded
+(category, message, location, count) in meta.json. Amplitude-free copies are checked and de-duplicated by m7_partB_verdicts.py.
 --scale smoke shrinks every size (code check on the stand-in only; never for the real run).
 """
 import hashlib
@@ -48,7 +52,8 @@ from msbi import heldout, io, simulate, summaries  # noqa: E402
 
 SEAL_REL, KS_REL, PIX_REL = "configs/heldout.sha256", "configs/heldout.yaml", "configs/heldout_pixel.yaml"
 PIXEL_PROFILE = "HPIX"
-ENV_ROOT, ENV_FAM = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES"
+ENV_ROOT, ENV_FAM, ENV_WARN = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES", "MSBI_PARTB_WARNLOG"
+AMPLITUDE_FREE = [PIXEL_PROFILE]                                   # profiles without an amplitude: m copies must be identical (WP1/WP2/CNN)
 CONFIGS = {  # step -> [(Part A config, held-out config)]
     "h1": [("wp1_lognormal", "wp1_heldout"), ("wp1_controlled", "wp1c_heldout"), ("wp1_physical_q", "wp1pq_heldout")],
     "h2": [("wp2_influence", "wp2_influence_heldout")],
@@ -60,9 +65,9 @@ CNN_SEEDS = ("mps_seed0", "mps_seed1", "mps_seed2", "cpu_seed0")
 CNN_EXPERIMENT = "m5fix_cnninf_ho"
 SMOKE = {
     "h1": dict(areas=[64], fields=["gaussian", "lognormal"], n_sims=16, batch=8, calib_maps=8, half_step_check_max_N=0, bootstrap={"B": 20, "seed": 7}, workers=2),
-    "h2": dict(areas=[64], fields=["gaussian"], summary_names=["ps"], n_theta0=1, amplitudes=[1.0], K=[1, 5, 25], n_fid=75, n_alt=50, n_truth=25, n_forward=32,
+    "h2": dict(areas=[64], fields=["gaussian"], summary_names=["ps"], n_theta0=1, amplitudes=[1.0, 2.0], K=[1, 5, 25], n_fid=75, n_alt=50, n_truth=25, n_forward=32,
                S_truth=50, S_direct=50, processes=1),            # run_cell_m4 simulates in batches of 25: sizes are multiples of 25
-    "cnn": dict(n_theta0=1, amplitudes=[1.0], K=[1, 5, 25], n_fid=75, n_alt=50, n_truth=25, n_forward=32, S_truth=50, S_direct=50),
+    "cnn": dict(n_theta0=1, amplitudes=[1.0, 2.0], K=[1, 5, 25], n_fid=75, n_alt=50, n_truth=25, n_forward=32, S_truth=50, S_direct=50),
     "m7": dict(areas=[64], fields=["gaussian"], summary_names=["ps"], n_real=2, n_a1_prior=4, n_d2_real=3, S=200, n_sigma_maps=10, amplitudes=[0.5, 2.0],
                d2_truths=[[0.0, 0.5], [0.0, 3.5]], processes=1),
 }
@@ -156,9 +161,110 @@ def install(pix_spec, ks_names=()):
     _STATE["installed"] = True
 
 
+# ------------------------------------------------------------------------------------------------------------------------------
+# warnings: every warning of every process goes to one log (category, message, location), aggregated into meta.json
+# ------------------------------------------------------------------------------------------------------------------------------
+def capture_warnings(logfile):
+    import warnings
+
+    def show(message, category, filename, lineno, file=None, line=None):
+        loc = str(filename).split("site-packages/")[-1].replace(str(ROOT) + "/", "")
+        with open(logfile, "a") as fh:
+            fh.write(json.dumps([category.__name__, str(message)[:300], f"{loc}:{lineno}"]) + "\n")
+    warnings.simplefilter("always")
+    warnings.showwarning = show
+
+
+def aggregate_warnings(logfile):
+    from collections import Counter
+    p = Path(logfile)
+    c = Counter(tuple(json.loads(l)) for l in p.read_text().splitlines() if l.strip()) if p.exists() else Counter()
+    return [dict(category=k[0], message=k[1], location=k[2], count=n) for k, n in c.most_common()]
+
+
+if os.environ.get(ENV_WARN):
+    capture_warnings(os.environ[ENV_WARN])
 if os.environ.get(ENV_ROOT) and not _STATE["installed"]:          # worker processes (spawn re-imports this module)
     _p, _k, _ = load_family(os.environ[ENV_ROOT], os.environ.get(ENV_FAM, "all"))
     install(_p, _k)
+
+
+# ------------------------------------------------------------------------------------------------------------------------------
+# sentinel: before each step, at one fixed seed, base and O1 summaries equal the frozen (m7-dev) values bitwise and HPIX differs
+# ------------------------------------------------------------------------------------------------------------------------------
+class SentinelError(RuntimeError):
+    pass
+
+
+SENTINEL_TAG = 9917
+SENTINEL_RTOL = 1e-8                                                # HPIX must differ from base by more than this, relatively
+SENTINEL_THETA = np.array([[0.0, 2.0], [0.2, 1.8], [-0.2, 2.2], [0.1, 2.1]])
+CNN_MODEL = ROOT / "results" / "wp2cnn_norm" / "mps_seed0" / "model.pt"
+
+
+def sentinel_cells(step, cfg):
+    """(path, field, N, summary) per cell of the step: 'run_cell' (simulate._batch; WP1/WP2 and the CNN) or 'summaries_at' (M7)."""
+    if step == "cnn":
+        return [("cnn", "lognormal", 64, "cnn")]
+    if step in ("m7", "mix"):
+        return [("summaries_at", f, N, s) for f in cfg["fields"] for N in cfg["areas"] for s in cfg["summary_names"]]
+    return [("run_cell", f, N, None) for f in cfg["fields"] for N in cfg["areas"]]
+
+
+def sentinel_compute(cfg, cells, with_heldout):
+    """{(field, N, summary, profile): summaries at SENTINEL_TAG} for base (None), O1 at m = 1 and, if with_heldout, HPIX."""
+    from msbi import m7
+    names = [None, "O1"] + ([PIXEL_PROFILE] if with_heldout else [])
+    out = {}
+    c = dict(cfg, batch=len(SENTINEL_THETA))
+    for path, f, N, s in cells:
+        if path == "summaries_at":
+            for nm in names:
+                out[(f, N, s, str(nm))] = m7.summaries_at(f, N, c, SENTINEL_THETA, SENTINEL_TAG, s, nm, 1.0)
+        else:
+            spec = simulate.CnnSpec(CNN_MODEL) if path == "cnn" else None
+            sett = [(str(nm), (0.0, 2.0), nm, 1.0) for nm in names]
+            arr = simulate.run_cell(f, N, c, 1, sett, n_sims=len(SENTINEL_THETA), seed_tag=SENTINEL_TAG, spec=spec)["arrays"]
+            for k, v in arr.items():
+                for i, nm in enumerate(names):
+                    out[(f, N, k, str(nm))] = v[i]
+    return out
+
+
+def sentinel_check(ref, hooked):
+    """Raise SentinelError unless base and O1 equal the reference bitwise and HPIX differs from base in every cell x summary."""
+    problems, n = [], 0
+    for (f, N, s, nm), v in hooked.items():
+        n += 1
+        if nm == PIXEL_PROFILE:
+            # "differs" means materially: the FFT round trip of a no-op hook alone moves values by ~1e-16 relative
+            if np.allclose(v, hooked[(f, N, s, "None")], rtol=SENTINEL_RTOL, atol=0.0):
+                problems.append(f"{f} N={N} {s}: HPIX equals base within rtol {SENTINEL_RTOL:g} (hook inactive)")
+        elif (f, N, s, nm) not in ref or not np.array_equal(v, ref[(f, N, s, nm)]):
+            problems.append(f"{f} N={N} {s} {nm}: differs from the frozen value")
+    if not any(k[3] == PIXEL_PROFILE for k in hooked):
+        problems.append("no HPIX value computed")
+    if problems:
+        raise SentinelError("; ".join(problems))
+    return n
+
+
+def _sentinel_job(cfg, cells):                                     # runs in a spawned worker: exercises the worker-side hook
+    return sentinel_compute(cfg, cells, True)
+
+
+def run_sentinel(step, cfg, ref):
+    from concurrent.futures import ProcessPoolExecutor
+    cells = sentinel_cells(step, cfg)
+    try:
+        n_in = sentinel_check(ref, sentinel_compute(cfg, cells, True))
+        with ProcessPoolExecutor(max_workers=1) as ex:
+            n_w = sentinel_check(ref, ex.submit(_sentinel_job, cfg, cells).result())
+    except SentinelError:
+        raise
+    except Exception as e:                                         # noqa: BLE001  any failure of the held-out path stops the run
+        raise SentinelError(f"{type(e).__name__}: {e}") from e
+    return dict(cells=len(cells), values_checked_in_process=n_in, values_checked_in_worker=n_w)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -235,28 +341,46 @@ def main(argv=None):
             raise RuntimeError(f"full Part B needs a clean tree and src/ identical to tag m7-dev (src diff: {src_diff!r}); commit or revert first")
     pix, ks, seal = load_family(a.heldout_root, a.families)       # 1-2: raises before anything is written
     names = [PIXEL_PROFILE] + ks
+    cfgs = {(step, ho): resolve_config(ho, names, a.scale, a.suffix, step) for step in a.steps for _, ho in CONFIGS[step]}
+    # frozen reference values for the sentinel, computed BEFORE the hook exists (src/ equals tag m7-dev; enforced above at full scale)
+    refs = {k: sentinel_compute(c, sentinel_cells(k[0], c), False) for k, c in cfgs.items()}
     os.environ[ENV_ROOT], os.environ[ENV_FAM] = str(Path(a.heldout_root).resolve()), a.families
     install(pix, ks)
     head = _git("rev-parse", "HEAD")
     meta = dict(commit=head, tags_at_head=_git("tag", "--points-at", "HEAD").split(), m7_dev_commit=_git("rev-list", "-n", "1", "m7-dev"),
                 diff_vs_m7_dev=_git("diff", "m7-dev", "--stat", "--", "configs", "src", "scripts"), git_status=_git("status", "--porcelain"),
                 heldout_root=str(Path(a.heldout_root).resolve()), seal={k: v for k, v in seal.items()}, families=a.families, profiles=names,
-                pixel_operators=pix["operators"], scale=a.scale, suffix=a.suffix, steps={})
+                pixel_operators=pix["operators"], amplitude_free_profiles=AMPLITUDE_FREE, scale=a.scale, suffix=a.suffix, steps={}, sentinel={})
     rid = f"partB-{hashlib.sha256(json.dumps([head, a.scale, a.suffix, a.families, names], sort_keys=True).encode()).hexdigest()[:8]}"
     d = ROOT / "results" / ("m7partB" + a.suffix) / rid
     (d / "configs").mkdir(parents=True, exist_ok=True)
+    wlog = d / "warnings.jsonl"
+    wlog.unlink(missing_ok=True)
+    os.environ[ENV_WARN] = str(wlog)
+    capture_warnings(wlog)
+
+    def save():
+        meta["warnings"] = aggregate_warnings(wlog)
+        (d / "meta.json").write_text(json.dumps(meta, indent=2))
     for step in a.steps:
         ts = time.time()
         for _, ho in CONFIGS[step]:
-            cfg = resolve_config(ho, names, a.scale, a.suffix, step)
+            cfg = cfgs[(step, ho)]
+            try:
+                meta["sentinel"][f"{step}:{ho}"] = dict(ok=True, **run_sentinel(step, cfg, refs[(step, ho)]))
+            except SentinelError as e:
+                meta["sentinel"][f"{step}:{ho}"] = dict(ok=False, error=str(e))
+                save()
+                raise
+            save()
             p = d / "configs" / f"{step}_{ho}.yaml"
             p.write_text(yaml.safe_dump(cfg, sort_keys=False))
             print(f"[{time.time() - t0:6.0f} s] {step}: {ho} -> experiment {cfg['experiment']}, profiles {cfg['profiles']}", flush=True)
             run_step(step, p, cfg, a.suffix, a.scale)
         meta["steps"][step] = dict(wall_s=round(time.time() - ts, 1))
-        (d / "meta.json").write_text(json.dumps(meta, indent=2))
+        save()
     meta["wall_s"] = round(time.time() - t0, 1)
-    (d / "meta.json").write_text(json.dumps(meta, indent=2))
+    save()
     print(f"Part B done in {time.time() - t0:.0f} s -> {d}", flush=True)
     return d
 

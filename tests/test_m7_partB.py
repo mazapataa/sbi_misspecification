@@ -135,6 +135,9 @@ NEED = [ROOT / "results" / d for d in ("wp2npe2", "m7npe3x", "wp2cnn_norm", "m7d
 
 
 @pytest.mark.skipif(not all(p.exists() for p in NEED), reason="frozen NPEs / CNNs not present")
+# Smoke sizes (a handful of maps per cell) leave some bootstrap tables empty, so numpy warns "Mean of empty slice" while the
+# stand-in verdicts are computed. Only that warning is silenced, and only here; the full-scale run records every warning in meta.json.
+@pytest.mark.filterwarnings("ignore:Mean of empty slice:RuntimeWarning")
 def test_end_to_end_on_the_standin(tmp_path):
     root = _standin_root(tmp_path)
     suffix = "_standin_pytest"
@@ -147,6 +150,8 @@ def test_end_to_end_on_the_standin(tmp_path):
         meta = json.loads(next((ROOT / "results" / ("m7partB" + suffix)).glob("*/meta.json")).read_text())
         assert meta["profiles"] == [P.PIXEL_PROFILE] and meta["commit"] and "m7_dev_commit" in meta and set(meta["steps"]) == {"h1", "h2", "cnn", "m7", "mix"}
         assert meta["seal"][P.PIX_REL] == hashlib.sha256((root / P.PIX_REL).read_bytes()).hexdigest()
+        assert meta["sentinel"] and all(v["ok"] and v["values_checked_in_worker"] > 0 for v in meta["sentinel"].values()), meta["sentinel"]
+        assert isinstance(meta["warnings"], list) and meta["amplitude_free_profiles"] == [P.PIXEL_PROFILE]
         for e in exps[:-1]:
             assert list((ROOT / "results" / e).glob("*/meta.json")), e
         held, missing = V.heldout_tables(suffix)
@@ -162,3 +167,118 @@ def test_end_to_end_on_the_standin(tmp_path):
             c = d / "config.yaml"
             if c.exists() and yaml.safe_load(c.read_text()).get("experiment") == "m7dev_ho" + suffix:
                 shutil.rmtree(d)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# pre-opening fixes (29 Dec): NaN means UNDEFINED, raw non-finite propagation, amplitude-free dedupe, hook sentinel
+# ---------------------------------------------------------------------------------------------------------------------------------
+REMEDY_ROWS = ["v_resid", "v_pstar", "v_widen", "v_mix"]
+
+
+def _verdict(tables, check):
+    vt = V.verdict_table(tables)
+    return vt.set_index("check").verdict[check]
+
+
+@pytest.mark.parametrize("table,col,check", [("residual", "residual", "v_resid"), ("residual", "floor", "v_resid"), ("pstar", "pstar", "v_pstar"),
+                                             ("pstar", "gain", "v_pstar"), ("pstar_all_K5", "gain", "v_pstar"), ("pstar_all_K5", "harm", "v_pstar"),
+                                             ("widen_cases", "diff", "v_widen"), ("widen_cases", "hi", "v_widen"), ("widen_pooled", "lo", "v_widen"),
+                                             ("mix50", "value", "v_mix")])
+@pytest.mark.parametrize("where", ["first", "last"])
+def test_nan_in_any_remedy_table_gives_undefined_never_pass(table, col, check, where):
+    t = V.dev_tables()
+    assert _verdict(t, check) == "PASS"
+    d = t[table].copy().reset_index(drop=True)
+    i = 0 if where == "first" else len(d) - 2 if table == "mix50" else len(d) - 1       # mix50's last row is the derived worst case
+    if table == "residual":
+        i = int(np.flatnonzero(d.min_initial_bias == V.RESID_MIN_BIAS)[0])
+    d.loc[i, col] = np.nan
+    t[table] = d
+    v = _verdict(t, check)
+    assert v.startswith("UNDEFINED") and "non-finite" in v, (table, col, where, v)
+
+
+def test_a_nan_placed_second_in_the_coverage_list_is_caught():
+    t = V.dev_tables()
+    m = t["mix50"].copy()
+    m.loc[m.item == V.MIX_COV[1], "value"] = np.nan                               # second coverage error; the stored worst row stays finite
+    t["mix50"] = m
+    assert np.isfinite(m.set_index("item").value["max |coverage error| over pi and level"])
+    assert _verdict(t, "v_mix") == "UNDEFINED (1 non-finite values)"
+
+
+def test_raw_nonfinite_inputs_make_their_rows_undefined():
+    t = V.dev_tables()
+    t["raw_nf_m7"], t["raw_nf_h2"] = 3, 0
+    vt = V.verdict_table(t).set_index("check")
+    for c in ("v_resid", "v_pstar", "v_widen"):
+        assert vt.verdict[c] == "UNDEFINED (3 non-finite inputs)"
+    assert vt.verdict["v_mix"] == "PASS" and vt.verdict["v_h2_acc"] == "map (b) PASS"
+
+
+def test_half_step_gamma2_is_counted_apart_as_by_design():
+    rep = V.nonfinite_report(V.dev_tables())
+    assert rep["geometry"] == 0 and rep["geometry: gamma2_h2, by design (N > 128)"] == 60
+
+
+def _m4_like():
+    import pandas as pd
+    rows = []
+    for prof, amps in (("HPIX", (0.5, 1.0, 2.0)), ("O1", (1.0, 2.0))):
+        for a in amps:
+            for K in (1, 5):
+                for meth in ("direct", "infl_b"):
+                    base = 0.1 * K + (0.3 if meth == "direct" else 0.0)
+                    rows.append(dict(field="gaussian", N=64, summary="ps", theta0_idx=0, profile=prof, amp=a, design="paired", K=K, method=meth,
+                                     bhat_lnA=base + (a if prof == "O1" else 0.0), bhat_n=-base, included=True))
+    return pd.DataFrame(rows)
+
+
+def test_amplitude_free_copies_are_deduplicated_to_m_1():
+    t = _m4_like()
+    out = V.dedupe_amplitude_free(t, ["HPIX"])
+    assert set(out[out.profile == "HPIX"].amp) == {1.0} and len(out[out.profile == "HPIX"]) == 4
+    assert out[out.profile == "O1"].equals(t[t.profile == "O1"].reset_index(drop=True).iloc[:0].pipe(lambda e: out[out.profile == "O1"])) and len(out[out.profile == "O1"]) == 8
+    assert V.dedupe_amplitude_free(t, []).equals(t)
+
+
+def test_amplitude_free_copies_that_differ_abort():
+    t = _m4_like()
+    t.loc[(t.profile == "HPIX") & (t.amp == 2.0) & (t.K == 5) & (t.method == "infl_b"), "bhat_n"] += 1e-15      # one ulp-scale change
+    with pytest.raises(V.AmplitudeCopyError):
+        V.dedupe_amplitude_free(t, ["HPIX"])
+    t = _m4_like()
+    with pytest.raises(V.AmplitudeCopyError):
+        V.dedupe_amplitude_free(t[~((t.profile == "HPIX") & (t.amp == 1.0))], ["HPIX"])                       # m = 1.0 missing
+    t = _m4_like()
+    with pytest.raises(V.AmplitudeCopyError):
+        V.dedupe_amplitude_free(t.drop(index=t[(t.profile == "HPIX") & (t.amp == 0.5)].index[:1]), ["HPIX"])  # a case missing at one m
+
+
+SENT_CFG = None
+
+
+def _sentinel_cfg():
+    cfg = yaml.safe_load((ROOT / "configs" / "m7_dev.yaml").read_text())
+    return dict(cfg, fields=["gaussian", "lognormal"], areas=[64], summary_names=["ps", "l1"])
+
+
+def test_sentinel_passes_with_the_hook_and_aborts_when_it_is_disabled(tmp_path, hooked):
+    cfg = _sentinel_cfg()
+    cells = P.sentinel_cells("m7", cfg)
+    ref = P.sentinel_compute(cfg, cells, False)                                   # frozen values, no hook
+    with pytest.raises(P.SentinelError):                                          # hook absent: the held-out profile is unknown
+        P.run_sentinel("m7", cfg, ref)
+    root = _standin_root(tmp_path)
+    pix, ks, _ = P.load_family(root, "pixel")
+    P.install(pix, ks)
+    assert P.sentinel_check(ref, P.sentinel_compute(cfg, cells, True)) == 12      # 2 fields x 2 summaries x (base, O1, HPIX)
+    P.install({"schema": pix["schema"], "operators": []}, ks)                     # hook disabled: operators removed, HPIX = base
+    with pytest.raises(P.SentinelError, match="HPIX equals base"):
+        P.sentinel_check(ref, P.sentinel_compute(cfg, cells, True))
+    P.install(pix, ks)
+    bad = dict(ref)
+    k = next(iter(bad))
+    bad[k] = bad[k] + 1e-12                                                       # a frozen value that is not reproduced bitwise
+    with pytest.raises(P.SentinelError, match="differs from the frozen value"):
+        P.sentinel_check(bad, P.sentinel_compute(cfg, cells, True))
