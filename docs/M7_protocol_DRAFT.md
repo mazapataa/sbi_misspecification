@@ -1,0 +1,145 @@
+# M7 protocol: DRAFT (28 Dec 2026; branch `m7-heldout`; nothing here has been run)
+
+Status: a draft for the user's review. **No M7 experiment has been run, and `configs/heldout.yaml` and `configs/heldout_pixel.yaml` have not been opened.** Two items are marked **OPEN — user decision** and are deliberately unresolved. Everything below reuses code and thresholds that already exist; where a piece is missing it is listed under "To build". Labels: SOURCED (a file or run), INFERRED (reasoning), SPECULATIVE.
+
+## 0. What M7 is (PLAN.md)
+
+Apply C1, C2 and routing to the field testbeds (field summaries, M4/M5 influence maps); add always-on baselines; **load the sealed held-out family for the first time** and re-run the H1, H2 and H3 evaluations on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
+
+The M7 work has two parts that must stay separate:
+- **Part A (development fields; no sealed file).** WP3 on the testbeds with the development profiles S1–S5/T1/O1. Used to fix the field regimes, the classifiers and the remedies **before** the sealed family is touched.
+- **Part B (held-out; one run).** The frozen pipeline of Part A, run once on the held-out family.
+
+## 1. Field regimes (A1, D1–D3 analogues), how each is simulated
+
+Testbeds: Gaussian and (normalized, CLAUDE.md §3f) lognormal 64² fields, pixel 0.4, k ∈ [2k_f, 5]; parameters θ = (ln A, n), θ0 = (0, 2); summaries PS and wavelet ℓ1 (and the CNN summary on lognormal 64² for H2 only). Posteriors: the 3-seed ensembles for PS/ℓ1 (M4 configuration), per-seed CNN posteriors (§3f D2).
+
+Analogue of each location-model regime (INFERRED mapping; the first column is the class used for balanced accuracy):
+
+| Class | Location-model regime | Field analogue | How it is simulated |
+|---|---|---|---|
+| A1 well specified | μ ~ prior, clean | observation from the training simulator at θ ~ prior | `simulate.prior_summaries` at θ drawn from the prior box (the M3 test-set recipe, fresh seed tag) |
+| D2 prior-misspecified | μ = ±offset·τ | θ_true outside the training prior's bulk | θ_true at 4τ-analogue offsets from the prior centre but inside the widened box so the posterior is defined (OPEN detail: the box is ln A ∈ [−1, 1], n ∈ [1, 3]; "outside the bulk" means within ~5% of the edge). Needs a stated rule before running |
+| D1 absorbed | contamination: shift absorbed by μ, variance excess detectable | an absorbed discrepancy: the T1 (pure tilt) and S1–S4 profiles at amplitudes giving 0.3–2σ bias | profile-multiplied P(k) on the generating Gaussian field (`discrepancy.get(name, m)`), as in WP1/M4 |
+| D3 detectable but harmless | y shift, uninformative channel | a discrepancy in a direction the posterior ignores: O1 (orthogonal to the model at the given k_max) at amplitudes that raise GoF | O1 profile, same machinery |
+
+Severity grid (to be fixed in Part A, by the user): profiles {S1–S4, T1} for D1, {O1} for D3, the prior-edge offsets for D2, amplitudes {0.25, 0.5, 1, 1.5, 2}, N ∈ {64, 128}, field ∈ {Gaussian, lognormal}. A scenario = one severity per class at one (field, N, summary), as in M6 (CLAUDE.md §3h). Inclusion rule for cases: θ† ± 3σ inside the prior primary, 4σ secondary (CLAUDE.md §3e).
+
+**Checks on fields (INFERRED, to be built).**
+- Prior-predictive check: the posterior-mean distance of the observation's summary from the prior-predictive summary distribution (Mahalanobis with the simulated Hartlap covariance at the prior mean, p-value from a Monte Carlo null at prior draws). Needs its own A1 null (the lesson of §3b: the χ² reference is not trusted; use a Monte Carlo null of 20,000 replicates per field type, N and summary).
+- Model (posterior-predictive) check: the GoF rule `checks.null_statistics` with its Monte Carlo null (§3c), at the posterior mean.
+- **GoF power caveat carried from §3e:** these checks can have power < α for suppression-type discrepancies (mean statistic 0.92–0.94 of the null); report each check's power per cell, as in M6 `m6_power_per_cell.csv`.
+
+## 2. Influence feature on fields
+
+The location-model feature was untestable (b̂ was a function of s², CLAUDE.md §3i). On fields it is defined from paired templates, as the user decided:
+
+b̂ = I(x_obs) · Δ̂_K,  with Δ̂_K = mean of K paired differences (alternative simulator minus training simulator, common seeds, at the reference θ), K ∈ {1, 5} (≤ 5 by the budget).
+
+- **Data-independent template:** Δ̂_K does not use the observation. The class decision depends on x_obs only through the influence map I(x_obs) and the checks (INFERRED: this is what removes the s² redundancy; the test of that claim is part of Part A, see below).
+- **Map:** estimator (b), the finite-difference Jacobian of the posterior mean (the better of the two for NPEs, §3e); estimator (a) as a cross-check only. Whitened map-difference reported as the headline (§3f D3).
+- **Flag:** |b̂| ≥ 0.3 σ_post per parameter (any component), where 0.3 = `b_tol` in `configs/thresholds.yaml`. Used **only with paired templates** (flag v2 rule, §3e); no unpaired variant is run.
+- **Part A test of non-redundancy (new, pre-registered here):** report Spearman ρ between |b̂| and each check statistic (prior-predictive statistic, GoF statistic) per cell, and the fraction of observations on which C2 and C1 give the same label. If C1 = C2 on ≥ 99% of observations, the feature is recorded as redundant again and C2 is not used for DP-level claims.
+- Caveat (SOURCED, §3f F4): the CNN has no genuine first-order failures to test the flag on, so the CNN cannot test it.
+
+## 3. Remedies and policies
+
+Classifiers (definitions fixed in CLAUDE.md §3h; **not changed**): C1 (two checks), C2 (lookup on prior flag, model flag, influence flag, fitted on independent training simulations pooled over the severity grid with equal class weights), C3 (gradient boosting, upper reference).
+
+Remedies (the matching remedy per class: A1 none, D2 prior widening, D1 robust, D3 none):
+- **none:** the unchanged amortized posterior.
+- **widen:** retrain or re-condition with a wider prior (the field analogue of τ → 3τ): NPE retrained on the box widened by 3× about its centre, or an importance reweighting of the unchanged posterior to the widened prior (cheaper; INFERRED: valid only while the likelihood region stays inside the training box). **OPEN detail to state before running.**
+- **robust (OPEN — user decision (ii)):** the field analogue of the contamination posterior. Candidates, not chosen:
+  1. *Template-corrected posterior:* shift the summary by the paired-template estimate (x_obs − Δ̂_K) and use the unchanged NPE (a bias correction using the K paired runs).
+  2. *Summary alignment (MMD):* the PLAN.md baseline, an MMD penalty between simulated and observed summary batches, trained in torch (CPU for flow, MPS for the CNN).
+  3. *Scale-cut:* drop the scales the checks flag (known to fail in WP1, §3 pilot 82–90% residual bias; included only as a reference).
+  4. *Robust NPE* (Ward et al. 2022, listed in `reference/proposal.md`): optional, only if time allows (PLAN.md).
+  **OPEN — user decision (ii): which of 1–3 is "the field robust remedy" used in the always-robust policy.**
+- **Always-on policies:** always-none, always-widen, always-robust, plus the oracle (true class known). Routed policies: C1, C2, C3.
+
+**OPEN — user decision (i): cost-sensitive routing, yes or no.** M6 found routing by C1/C2 loses to always-robust because true-D1 datasets routed away from robust cost +0.130 (133% of the 0.098 gap) while D2 widening saves only 0.026 (SOURCED: `scripts/diagnostics/m6_evidence.py`). Cost-sensitive routing would route to "robust" unless the evidence for another class exceeds a loss-weighted threshold (a decision-theoretic rule on the class probabilities). It changes C2's decision rule, not its features, and it would have to be fitted on development data only. **If "no": the policies are exactly those of M6 and the routing clause is tested as written. If "yes": the cost matrix and its fitting data must be fixed and registered in CLAUDE.md before Part A is run, and the H3 routing clause is judged against always-robust with the same costs.**
+
+Metrics (as in M6): mean |posterior-mean error| in posterior-s.d. units and coverage error (mean of |HPD68 − 0.68| and |HPD95 − 0.95|), equal-weight mean over the four classes, per scenario; paired differences against the best always-on remedy with a bootstrap over scenarios (B = 2000, seed 0). Recall intervals: scenario bootstrap, not Wilson (§3i).
+
+## 4. Held-out protocol (Part B)
+
+**Principle.** The held-out family is used once, with the pipeline, thresholds and decision rules frozen by the tag `m7-dev` (made at the end of Part A). Nothing is tuned on it. If a result looks wrong, say so and ask (rule 5); do not change a threshold.
+
+**4.1 Seal verification (before anything else).** From the repository root:
+```
+shasum -a 256 configs/heldout.yaml configs/heldout_pixel.yaml
+cat configs/heldout.sha256
+pytest -q tests/test_config.py -k sealed
+```
+The two hashes must equal the recorded ones: `658f1e99a8a76e9dbf5598f2732dbd722fb416abd6efee5dcf24b4d37328db1f` (heldout.yaml) and `79def62f3322f4765c8e1fa6a1ea7e299673d24a93548bbc51aa3f0ef6cefe59` (heldout_pixel.yaml). If either differs, stop and report. The hashes are from `configs/heldout.sha256` (a file that is hash-only); the yaml files themselves are first opened at step 4.2.
+
+**4.2 Loading.** Part B is the first place the yaml files are parsed. A loader is **to build** (`src/msbi/heldout.py`; none exists, `discrepancy.py` deliberately has no hook): it verifies the hashes, then returns the k-space profiles (PLAN.md M0 names H-osc, H-lowk, H-floor with P_osc = 2.0, φ = 0 and multipliers {0.25, 0.5, 1, 1.5, 2}) and the pixel-space specification (Gaussian window σ = 0.75 px; 0.5% artifacts at +5 s.d.). The pixel-space operators must be implemented exactly as written (the specification was sealed to be implemented, PLAN.md M0). The loader and its tests are written against a **synthetic stand-in file with the same schema**, so that no test reads the sealed values.
+
+**4.3 Commands (run unchanged; each writes `results/<exp>/<run_id>/`, long runs in the background with a log, rule 7).** Names of the held-out configs are placeholders to be created from the frozen development configs by changing only the profile list and the experiment name:
+```
+# H1 (WP1): gamma^2 on the held-out profiles, all summaries, N = 64..512, both fields
+python scripts/run_wp1.py configs/wp1_heldout.yaml --workers 8
+python scripts/run_gof_null.py configs/wp1_heldout.yaml --workers 8        # reuses the cached nulls where the geometry matches
+python scripts/make_summary.py                                              # DP1/H1 tables for the held-out family
+# H2 (WP2): paired and unpaired templates, K in {1, 5, 25}, 3-seed ensembles, same NPEs as M4
+python scripts/run_wp2.py configs/wp2_influence_heldout.yaml --processes 4
+python scripts/run_wp2_cnn.py configs/wp2_cnn_heldout.yaml                 # CNN summary, per-seed posteriors, MPS
+# H3 (WP3): classes and routing on the fields, frozen classifiers and remedies
+python scripts/run_wp3_fields.py configs/wp3_fields_heldout.yaml           # to build
+```
+No NPE is retrained for Part B. The frozen artifacts are the Part A ensembles, the CNN seeds, the C2 lookup tables and C3 models, and the Monte Carlo nulls.
+
+**4.4 Decision thresholds, per hypothesis (all from `configs/thresholds.yaml` or earlier registrations; none changed after seeing results).**
+
+| Hypothesis | Statistic | Pass / verdict rule | Source |
+|---|---|---|---|
+| H1, clause 1 (detectability) | γ² of each held-out profile × summary × area, upper 95% bootstrap limit | the profile reaches the 130 (β = 0.5) or 280 (β = 0.9) requirement ⇒ Branch A is contradicted for that profile; otherwise it stands. The λ_β Monte Carlo table (`evidence.dp1_mc_table`) is reported next to the χ²(18) values | CLAUDE.md §3 / §3b; `thresholds.yaml: gamma2_req` |
+| H1, tenfold clause | ratio γ²(fixed higher-order summary) / γ²(PS) | ≥ 10 anywhere ⇒ clause not falsified for that profile (it was falsified in development, max 3.57) | §3b, §3f D1 |
+| H1, area clause | ratio of the lognormal-PS γ² across N ∈ {64, 128, 256, 512} in the controlled scan (k ∈ [0.49, 5]) | factor > 2 for any profile ⇒ the area clause fails | §3b (M2c) |
+| H2, accuracy | median relative error in the 0.1–1σ band, paired, K ∈ {1, 5, 25} | ≤ 0.25 pass, ≥ 0.5 fail, between = intermediate | `thresholds.yaml: h2_relative_error` |
+| H2, comparative | map (b) against direct and Fisher, bootstrap intervals | "better than the information-matched baselines" requires map (b)'s interval strictly below direct's; otherwise not met (as in M4/M5) | §3d |
+| H2, unpaired | measured error / floor 1/(|b|√K) at K = 5, 0.1–1σ band | ratio ≈ 1 or above (no method meets 0.25 on the band) is the registered expectation; ratio well below 1 would contradict the floor | §3d, §3e |
+| H2, flag | flag v2 hit rate and false-alarm rate (paired) | hit ≥ 0.8 at false alarms ≤ 10% | §3d; undefined if there are no genuine first-order failures |
+| H3, classification | C2 balanced accuracy over detectable scenarios (power ≥ 0.5 per class), scenario bootstrap | ≥ 0.8 (`h3_balanced_accuracy_min`); falsifier: any class recall interval includes 0.25 (`class_recall_chance`) | `thresholds.yaml`; CLAUDE.md §3h |
+| H3, routing | route_C2 minus best always-on remedy (always-robust unless another is lower), mean |error| and coverage error, scenario bootstrap | routing must be strictly better on **both**; otherwise the routing clause is falsified | proposal H3; §3h |
+| Influence feature | Spearman ρ and label agreement C1 vs C2 | C1 = C2 on ≥ 99% ⇒ redundant (recorded, not used for claims) | this draft (Part A) |
+
+Reporting: every table lists the development value next to the held-out value; verdicts are stated per hypothesis, with the interval, the threshold and the label (SOURCED / INFERRED / SPECULATIVE). Stop at M7's end for the user (decision points are the user's).
+
+**4.5 "Run unchanged".** The Part B configs are copies of the Part A configs with only the profile source switched; `git diff m7-dev -- configs src scripts` before the run must show only the added loader, the held-out configs and the Part B driver. The run record (`meta.json`) stores the commit, and the tag `m7-dev` is the freeze point.
+
+## 5. To build (not yet existing)
+
+1. Field prior-predictive and posterior-predictive checks with Monte Carlo nulls (per field type, N, summary).
+2. Field class simulators (A1 / D2 / D1 / D3 analogues) and the severity grid.
+3. Paired-template b̂ and the C2 features on fields; Part A redundancy test.
+4. The field robust remedy (after decision (ii)); widened-prior remedy.
+5. `scripts/run_wp3_fields.py`, configs, tests (analytic checks first, rule 3).
+6. Held-out loader `src/msbi/heldout.py` and the pixel-space operators; tests on a synthetic stand-in only.
+7. Notebook `10_wp3_fields_and_heldout`.
+
+## 6. Runtime estimates (from `results/bench/`, the M4–M5 logs and the m5-fix reruns on this machine; INFERRED scaling where marked)
+
+| Step | Estimate | Basis |
+|---|---|---|
+| Seal verification | < 1 min | hashing and one pytest module |
+| Part A: field class simulators + checks + Monte Carlo nulls (20,000 per field type, N, summary; 4 cells; PS/ℓ1) | 15–25 min | the M2 null took 6–98 s per cell at 8 workers (`gofnull` meta); the prior-predictive null adds one more per cell |
+| Part A: paired-template b̂, map (b), C1/C2/C3 fit and test on the grid | 20–40 min | M4 cell ≈ 4–5 min on 4 processes (`results/wp2inf` meta: 210–320 s per cell); one cell per (field, N, summary) = 8 cells ≈ 35 min; classifiers are seconds (M6 grid: 70 s) |
+| Part A: remedies (widen via reweighting) | 5 min; widen via NPE retraining on the 3× box 8 cells × 3 seeds ≈ 30–40 min | M3: 24 NPEs in 18 min wall (4 jobs); 12 lognormal in 7.5 min |
+| Part A: robust remedy | template-corrected: ~0 (reuses b̂); MMD alignment: 10–30 min per configuration on CPU (SPECULATIVE; no measurement exists) | depends on decision (ii) |
+| Part A total | about 1.5–2.5 h wall (INFERRED), plus the MMD option | sums above |
+| Part B, H1: held-out WP1 grid, both fields, 4 areas, 3 summaries, held-out profiles | 5–10 min + Monte Carlo nulls cached or ≈ 5 min | `wp1` run 2–83 s per cell; the lognormal grid reran in ≈ 4 min of simulation |
+| Part B, H2: held-out M4/M4b cells (8 cells, paired and unpaired, 3 K) | 35–45 min on 4 processes | M4 + M4b cells measured at ≈ 4–5 min each |
+| Part B, H2: CNN (3 MPS seeds, frozen) | 10–15 min inference and influence maps | M5 influence maps ≈ 0.7 h at the Linux scale; measured CNN-cell runs a few minutes each on MPS |
+| Part B, H3: frozen classifiers and remedies on the held-out fields | 15–30 min | as Part A's scenario grid, no training |
+| Part B total | about 1.5–2 h wall (INFERRED) | sums above |
+| Held-out loader and pixel operators, tests | development time, not compute | — |
+
+All runs go in the background with logs under `results/<exp>/<run_id>/log.txt` (rule 7). Memory stays under 4 GB. These are estimates from measured per-cell times; they have not been checked against a dry run of the field WP3 code, which does not exist yet.
+
+## 7. Questions for the user before M7 starts
+
+1. **OPEN — user decision (i):** cost-sensitive routing, yes or no (section 3).
+2. **OPEN — user decision (ii):** the field "robust" remedy (section 3).
+3. The D2 field analogue (how far outside the prior's bulk, inside the box) and the severity grid for Part A (section 1).
+4. Whether the widened-prior remedy is retraining or reweighting (section 3).
