@@ -121,3 +121,40 @@ def case_bootstrap(values, B=2000, seed=0, stat=np.mean):
     idx = rng.integers(0, len(v), (B, len(v)))
     boot = stat(v[idx], axis=1)
     return float(stat(v)), float(np.percentile(boot, 2.5)), float(np.percentile(boot, 97.5))
+
+
+# ---------------------------------------------------------------------------------------------------------
+# Trust-weighted mixture remedy (CLAUDE.md sec. 3k addendum)
+# ---------------------------------------------------------------------------------------------------------
+def draw(ens, x, S, seed, batch=200):
+    """Posterior samples (S, n, 2) with the seeding of `evaluate` (seed + start index of each batch), so that the same array and seed
+    reproduce the samples that `evaluate` used."""
+    out = []
+    for i in range(0, len(x), batch):
+        torch.manual_seed(seed + i)
+        out.append(ens.sample_batched((S,), x=torch.as_tensor(np.asarray(x[i:i + batch]), dtype=torch.float32), show_progress_bars=False))
+    return torch.cat(out, dim=1)
+
+
+def logp(ens, theta, x, batch=200):
+    """Unnormalised flow log-density (norm_posterior = False, as in `evaluate`). theta (S, n, 2) or (1, n, 2); x (n, d) -> (S, n)."""
+    out = []
+    for i in range(0, len(x), batch):
+        out.append(ens.log_prob_batched(theta[:, i:i + batch], torch.as_tensor(np.asarray(x[i:i + batch]), dtype=torch.float32), norm_posterior=False))
+    return torch.cat(out, dim=1)
+
+
+def mixture_remedy(p, s_c, s_n, lp_cc, lp_nc, lp_cn, lp_nn, lp_c_t, lp_n_t):
+    """Posterior p q_c + (1 - p) q_n from S samples of each. s_*: (S, n, 2); lp_ab = log q_a at samples from b (S, n); lp_*_t: log q at the truth (n,).
+    The mixture takes the first round(pS) samples of q_c and the first S - round(pS) of q_n. Returns (mean (n, 2) = p mean_c + (1 - p) mean_n,
+    HPD credibility f (n,) of the truth under the mixture density)."""
+    S = s_c.shape[0]
+    n_c = int(round(p * S))
+    n_n = S - n_c
+    lg = lambda q: float(np.log(q)) if q > 0 else -np.inf
+    ld_c = torch.logaddexp(lp_cc + lg(p), lp_nc + lg(1 - p))             # mixture log-density at samples drawn from q_c
+    ld_n = torch.logaddexp(lp_cn + lg(p), lp_nn + lg(1 - p))             # ... at samples drawn from q_n
+    ld_t = torch.logaddexp(lp_c_t + lg(p), lp_n_t + lg(1 - p))
+    ld = torch.cat([ld_c[:n_c], ld_n[:n_n]], dim=0)
+    f = (ld > ld_t[None]).float().mean(0)
+    return p * s_c.mean(0) + (1 - p) * s_n.mean(0), f

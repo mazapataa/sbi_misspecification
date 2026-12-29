@@ -109,3 +109,41 @@ def test_box_ensemble_projects_onto_the_box_and_raw_mode_does_not():
     assert abs(float(raw.mean()) - 5.0) < 0.05 and abs(float(raw.std()) - 0.5) < 0.05
     inside = m7.BoxEnsemble(Raw(s=0.1), [-5, -5], [5, 5]).sample_batched((50,), x=torch.zeros(2, 2))
     assert float(inside.abs().max()) < 1.0                                    # mass inside: untouched
+
+
+class _Mix1D:
+    """Mock flow N(mu(x), s^2) in two dims with mu = x[:, :2] + shift."""
+    def __init__(self, shift, s=0.5):
+        self.shift, self.s = shift, s
+
+    def sample_batched(self, shape, x, **kw):
+        return x[None, :, :2] + self.shift + self.s * torch.randn(shape[0], len(x), 2)
+
+    def log_prob_batched(self, th, x, **kw):
+        return -0.5 * (((th - x[None, :, :2] - self.shift) / self.s) ** 2).sum(-1) - 2 * float(np.log(self.s * np.sqrt(2 * np.pi)))
+
+
+def test_draw_reproduces_evaluate_samples_and_mixture_is_calibrated_when_the_mix_equals_p():
+    ens = _Mix1D(0.0)
+    x = torch.randn(450, 2).numpy()
+    a = m7.draw(ens, x, 50, 5)
+    torch.manual_seed(5)
+    assert torch.equal(a[:, :200], ens.sample_batched((50,), x=torch.as_tensor(x[:200])))   # same seed + batch start -> same samples
+    # truth drawn from the mixture: with prob p the shifted model (corrected), else the unshifted one; the mixture credibility is uniform
+    rng = np.random.default_rng(0)
+    n, S, p = 20000, 1000, 0.25
+    x = rng.standard_normal((n, 2)).astype(np.float32)
+    qc, qn = _Mix1D(1.0), _Mix1D(0.0)
+    from_c = rng.random(n) < p
+    truth = x + np.where(from_c[:, None], 1.0, 0.0) + 0.5 * rng.standard_normal((n, 2))
+    xt = torch.as_tensor(x)
+    s_c, s_n = m7.draw(qc, x, S, 1), m7.draw(qn, x, S, 2)
+    tt = torch.as_tensor(truth, dtype=torch.float32)
+    lp = lambda q, th: m7.logp(q, th, x)
+    mean, f = m7.mixture_remedy(p, s_c, s_n, lp(qc, s_c), lp(qn, s_c), lp(qc, s_n), lp(qn, s_n), lp(qc, tt[None])[0], lp(qn, tt[None])[0])
+    f = f.numpy()
+    assert abs(np.mean(f <= 0.68) - 0.68) < 0.013 and abs(np.mean(f <= 0.95) - 0.95) < 0.008      # s.e. 0.0033 / 0.0015
+    assert np.allclose(mean.numpy(), x + p * 1.0, atol=0.1)                       # mean = p mean_c + (1 - p) mean_n
+    # a pure remedy that is wrong for the truth under-covers; p = 0 and 1 recover the pure remedies
+    m0, f0 = m7.mixture_remedy(0.0, s_c, s_n, lp(qc, s_c), lp(qn, s_c), lp(qc, s_n), lp(qn, s_n), lp(qc, tt[None])[0], lp(qn, tt[None])[0])
+    assert torch.allclose(m0, s_n.mean(0)) and np.mean(f0.numpy() <= 0.68) < 0.6
