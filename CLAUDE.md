@@ -243,6 +243,8 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Price.** On matched A1 the mixture error is 0.822 / 0.877 / 0.952 (p = 0.25 / 0.5 / 0.75) against 0.801 for none; on D1 0.955 / 0.880 / 0.824 against 0.800 (corrected) and 1.042 (none).
 - **Cause under check (A1 prior-draw HPD68 over-coverage; `m7_dev_a1_coverage_by_seed.csv`).** All three seeds and the 3-seed ensemble over-cover on the 800 A1 prior draws (HPD68 0.710–0.730 against 0.665–0.671 on the 1,600 matched A1 and 0.684–0.692 for the same NPEs on their 1,000 held-in M3 simulations; HPD95 0.941–0.945, nominal); strongest in the N = 128 cells (Gaussian 0.74–0.79, lognormal ℓ1 0.72–0.76). Not resolved (s.e. 0.047 per cell, 0.016 on 800); the wording stays "cause under check".
 
+**Part B: sealed files opened 2026-12-29T17:08:22Z, HEAD 2200aa636abf17ef2828e1b50b081e739c43d47c.** (Seal check first: configs/heldout.yaml 658f1e99a8a76e9dbf5598f2732dbd722fb416abd6efee5dcf24b4d37328db1f, configs/heldout_pixel.yaml 79def62f3322f4765c8e1fa6a1ea7e299673d24a93548bbc51aa3f0ef6cefe59, both match configs/heldout.sha256.)
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
