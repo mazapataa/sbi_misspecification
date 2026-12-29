@@ -16,16 +16,19 @@ import yaml
 from msbi import geometry, simulate
 
 ROOT = Path(__file__).resolve().parents[1]
+M5_DIR = os.environ.get("M5_DIR", "wp2cnn")   # m5-fix: "wp2cnn_norm" holds the normalized-map data and models; "wp2cnn" is the pre-fix record
+SUF = "" if M5_DIR == "wp2cnn" else "_norm"
 
 
 def main():
     name = sys.argv[1]
-    workers = int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 6
+    workers = int(sys.argv[sys.argv.index("--workers") + 1]) if "--workers" in sys.argv else 6  # (N = 64 only for the m5-fix rerun: the CNN is trained at 64^2)
     cfg = yaml.safe_load((ROOT / "configs" / "wp1_lognormal.yaml").read_text())
     rows = []
-    for N in cfg["areas"]:
+    areas = [int(a) for a in sys.argv[sys.argv.index("--areas") + 1:] if a.isdigit()] if "--areas" in sys.argv else cfg["areas"]   # m5-fix: --areas 64
+    for N in areas:
         c = dict(cfg, batch=8)
-        spec = simulate.CnnSpec(ROOT / "results" / "wp2cnn" / name / "model.pt")
+        spec = simulate.CnnSpec(ROOT / "results" / M5_DIR / name / "model.pt")
         settings = [s for s in simulate.build_settings(dict(c, half_step_check_max_N=0), N)]
         run = simulate.run_cell("lognormal", N, c, workers, settings, n_sims=cfg["n_sims"], seed_tag=0, spec=spec)
         a, names = run["arrays"]["cnn"], run["settings"]
@@ -41,7 +44,7 @@ def main():
             rows.append(dict(cnn=name, N=N, profile=p, d_eff=g.d_eff, b_lnA=g.b[0], b_n=g.b[1], lam=g.lam, gamma2=g.gamma2, gamma2_lo=lo, gamma2_hi=hi, gamma2_M=g.gamma2_M))
         print(N, "done", flush=True)
     df = pd.DataFrame(rows)
-    df.round(5).to_csv(ROOT / "results" / "summary" / f"m5_cnn_gamma2_{name}.csv", index=False)
+    df.round(5).to_csv(ROOT / "results" / "summary" / f"m5{SUF}_cnn_gamma2_{name}.csv", index=False)
     s15 = df[df.profile.isin(["S1", "S2", "S3", "S4", "S5"])]
     print(s15.pivot(index="profile", columns="N", values="gamma2").round(4).to_string())
     print("max gamma2 over S1-S5:", round(s15.gamma2.max(), 4), "| max upper limit:", round(s15.gamma2_hi.max(), 4), "| reaches 280:", bool((s15.gamma2 >= 280).any()))

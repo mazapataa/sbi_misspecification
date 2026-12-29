@@ -1,0 +1,21 @@
+# WP1 geometry by simulation (M2): Gaussian and lognormal fields x {PS, peaks, wavelet l1} x areas x development profiles.
+# Area is set at a fixed pixel size (CLAUDE.md sec. 3a). Nothing here refers to the sealed held-out family.
+experiment: m5fix_wp1probe
+seed: 20261224            # a date, not tuned
+pixel: 0.4                # k_Nyq = pi / 0.4 = 7.85
+kmax: 5.0                 # analysis range [2 k_f, 5] at every area
+areas: [64, 128, 256, 512]
+fields: [lognormal]
+n_sims: 2000              # fiducial maps (>= 10 d for every summary); paired alternatives use the same seeds
+batch: 8
+calib_maps: 64            # independent fiducial maps that fix the unit of the peak heights
+h: [0.05, 0.05]           # central-difference steps in (ln A, n)
+half_step_check_max_N: 128            # also run steps h/2 for N <= 128 (step-size check)
+profiles: [S1, S2, S3, S4, S5, T1, O1]
+amplitude: 1.0
+summaries:
+  ps: {n_bins: 20, min_modes: 8}
+  sigmas_pix: [1, 2, 4, 8, 16]        # wavelet bands are differences of consecutive smoothings (4 scales)
+  nu_edges: [-1.0, -0.5, 0.0, 0.5, 1.0, 1.5, 2.0, 3.0]   # peak heights in units of the fiducial std
+bootstrap: {B: 300, seed: 7}
+workers: 4

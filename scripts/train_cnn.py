@@ -28,7 +28,9 @@ import yaml
 from msbi import nets, npe, simulate
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "results" / "wp2cnn"
+M5_DIR = os.environ.get("M5_DIR", "wp2cnn")   # m5-fix: "wp2cnn_norm" holds the normalized-map data and models; "wp2cnn" is the pre-fix record
+SUF = "" if M5_DIR == "wp2cnn" else "_norm"
+OUT = ROOT / "results" / M5_DIR
 CFG = yaml.safe_load((ROOT / "configs" / "wp2_influence.yaml").read_text())
 CFG = dict(CFG, batch=100)
 LO, HI = CFG["prior"]["lo"], CFG["prior"]["hi"]
@@ -92,7 +94,7 @@ def check_eval():
     row["pass_means"] = bool(row["mean_shift_over_sd_mean"] <= 0.1)
     row["pass_coverage"] = bool(row["cov68_diff"] <= 0.03 and row["cov95_diff"] <= 0.03)
     row["pass"] = row["pass_means"] and row["pass_coverage"]
-    pd.DataFrame([row]).round(4).to_csv(ROOT / "results" / "summary" / "m5_mps_check.csv", index=False)
+    pd.DataFrame([row]).round(4).to_csv(ROOT / "results" / "summary" / f"m5{SUF}_mps_check.csv", index=False)
     print({k: (round(float(v), 4) if isinstance(v, (float, np.floating)) else v) for k, v in row.items()})
 
 
@@ -116,7 +118,7 @@ def compare(pairs, tag="mps_vs_cpu_converged"):
                          hpd95_a=r[a][2]["hpd95"], hpd95_b=r[b][2]["hpd95"], sd_ratio=float(np.mean(r[b][1] / r[a][1]))))
         rows[-1]["pass"] = bool(rows[-1]["mean_shift_over_sd_mean"] <= 0.1 and abs(rows[-1]["hpd68_a"] - rows[-1]["hpd68_b"]) <= 0.03 and abs(rows[-1]["hpd95_a"] - rows[-1]["hpd95_b"]) <= 0.03)
         print(rows[-1], flush=True)
-    pd.DataFrame(rows).round(4).to_csv(ROOT / "results" / "summary" / f"m5_pairs_{tag}.csv", index=False)
+    pd.DataFrame(rows).round(4).to_csv(ROOT / "results" / "summary" / f"m5{SUF}_pairs_{tag}.csv", index=False)
 
 
 def evaluate(names, tag="cnn"):
@@ -130,7 +132,7 @@ def evaluate(names, tag="cnn"):
         rows.append(dict(posterior=lab, hpd68=rep["hpd68"], hpd95=rep["hpd95"], tarp68=rep["tarp68"], tarp95=rep["tarp95"], z_std_lnA=cal["z_std"][0], z_std_n=cal["z_std"][1],
                          post_sd_lnA=cal["sd"][:, 0].mean(), post_sd_n=cal["sd"][:, 1].mean(), within_0p02=not rep["fail"]))
         print(rows[-1], flush=True)
-    pd.DataFrame(rows).round(4).to_csv(ROOT / "results" / "summary" / f"m5_cnn_coverage_{tag}.csv", index=False)
+    pd.DataFrame(rows).round(4).to_csv(ROOT / "results" / "summary" / f"m5{SUF}_cnn_coverage_{tag}.csv", index=False)
 
 
 if __name__ == "__main__":
