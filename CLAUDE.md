@@ -164,6 +164,14 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Influence feature: UNTESTABLE in the location model.** b̂ is a deterministic function of the sample variance s² (Spearman ρ = 1.000 for s² > 1; the flag |b̂| ≥ 0.3 is exactly a threshold on s²; C1 and C2 give the same label on 99.2–99.4% of datasets). It is to be tested in M7 with templates from paired simulator runs (user decision). (`scripts/diagnostics/m6_evidence.py`.)
 - **Routing clause: falsified for C1/C2.** Routing by C1/C2 is worse than always-robust in mean |error| by 0.098 [0.065, 0.135]; coverage error is a tie (+0.002 [−0.001, +0.004]). Decomposition: true-D1 datasets routed away from robust contribute +0.130 (133% of the gap); D2 widening saves 0.026. C3 beats always-robust but at an A1 recall of 0.803.
 
+## 3j. Deviations from the original plan (list kept from 28 Dec 2026)
+
+- **Lognormal simulator fix** (§3f, 28 Dec 2026): maps are normalized by their own mean (F2); every committed lognormal number was rerun (D1); pre-fix numbers live at tags `m4` and `m4b`.
+- **MPS criterion revised post hoc** (§3f, 28 Dec 2026): the CPU-versus-MPS difference must be ≤ the seed-to-seed difference (set before the rerun, after the first check failed the plan's 0.1 σ_post criterion); seed-to-seed was measured on MPS only.
+- **3σ inclusion rule from M5** (§3e, 27 Dec 2026): θ† ± 3σ primary and 4σ secondary from M5 on; M4/M4b keep 4σ as registered.
+- **Whitened map-difference metric** (§3f D3, 28 Dec 2026): ‖(I_a − I_b)C^{1/2}‖_F / ‖I_b C^{1/2}‖_F replaces the unweighted norm as the headline.
+- **Influence feature untestable in M6** (§3i, 28 Dec 2026): b̂ is a deterministic function of s² in the location model; the test moves to M7 with paired-template b̂.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.

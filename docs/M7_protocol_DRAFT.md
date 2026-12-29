@@ -30,6 +30,22 @@ Severity grid (to be fixed in Part A, by the user): profiles {S1–S4, T1} for D
 - Model (posterior-predictive) check: the GoF rule `checks.null_statistics` with its Monte Carlo null (§3c), at the posterior mean.
 - **GoF power caveat carried from §3e:** these checks can have power < α for suppression-type discrepancies (mean statistic 0.92–0.94 of the null); report each check's power per cell, as in M6 `m6_power_per_cell.csv`.
 
+## 1b. Predicted field-D1 detectability (pre-registered, 28 Dec 2026, before any Part A run)
+
+For each D1 profile and amplitude, the expected power of the field goodness-of-fit check (the linearised GLS statistic of `field_checks.GofCheck`, α = 0.05), from the committed WP1 geometry on the normalized simulator (`results/summary/wp1_geometry_all.csv`). First order in the amplitude m: λ(m) = m² λ(1) = γ² b(m)², b(m) = m b(1) (γ² does not depend on m). Power = P(noncentral χ²(d_eff − 2, f λ(m)) > χ²₀.₉₅(d_eff − 2)), where f = λ₀.₅(χ²)/λ₀.₅(MC) is the ratio of the power-0.5 requirements in the Monte Carlo λ_β table (`wp1_dp1_mc.csv`, `req130_chi2/req130_mc`, same cell), so the Monte Carlo null's departure from χ² enters, and power = α at λ = 0. **T1 is λ = 0 (pure tilt, absorbed by construction): power = α, never detectable.** INFERRED approximation: the change of covariance under the alternative is ignored (§3e: it can lower the true power below this). Script `scripts/m7_predicted_D1_power.py`; full table (200 rows: field × N × summary × profile × amplitude) in `results/summary/m7_predicted_D1_power.csv`.
+
+Range over the 8 cells (Gaussian and lognormal × N ∈ {64, 128} × PS and ℓ1) of the expected power, by amplitude multiplier m:
+
+| Profile | m = 0.25 | 0.5 | 1.0 | 1.5 | 2.0 | max\|b\| (σ) at m = 1 | best cell at m = 2 |
+|---|---|---|---|---|---|---|---|
+| S1 | 0.050–0.050 | 0.050–0.050 | 0.050–0.051 | 0.050–0.052 | 0.050–0.053 | 0.32–1.10 | Gaussian N = 128 PS: 0.053 |
+| S2 | 0.050–0.050 | 0.050–0.051 | 0.050–0.053 | 0.050–0.056 | 0.050–0.061 | 0.68–2.37 | Gaussian N = 128 ℓ1: 0.061 |
+| S3 | 0.050–0.050 | 0.050–0.050 | 0.050–0.050 | 0.050–0.051 | 0.050–0.051 | 0.14–0.47 | Gaussian N = 128 ℓ1: 0.051 |
+| S4 | 0.050–0.052 | 0.050–0.056 | 0.051–0.077 | 0.053–0.120 | 0.055–0.193 | 0.46–2.67 | Gaussian N = 128 PS: 0.193 |
+| T1 | 0.050 | 0.050 | 0.050 | 0.050 | 0.050 | 0.14–0.47 | λ = 0 by construction |
+
+**Prediction (registered).** No D1 profile at any amplitude, field, N or summary reaches power 0.5; the largest expected power is 0.193 (S4, Gaussian, N = 128, PS, m = 2), and S1–S3 and T1 stay within 0.01 of α. So at these amplitudes the D1 class is "absorbed" in the strict sense (biases 0.1–2.7σ with no detectable misfit), and the model check cannot separate D1 from A1 on single maps; classification of D1 on fields can then rest only on the influence feature (§2) and the prior check. The prediction is **falsified for a cell** if the measured power of the Part A check differs from the expected by more than 0.05 (2,000 maps per cell; the binomial s.e. at p = 0.05–0.2 is 0.005–0.009). Consequence for the detectability criterion of §4.4 (H3, "detectable scenarios, power ≥ 0.5 per class"): **no D1 scenario on fields is detectable**, so the criterion has to be applied to the classes whose own check can reach 0.5 (D2, D3) or restated by the user before Part A; this is flagged, not decided. For reference, the D3 analogue O1 reaches power 0.5 only at amplitude multipliers m ≈ 7.7–38 (`results/summary/m7_predicted_O1_amplitude.csv`; λ(1) = 0.01–0.13), far outside the development amplitude grid {0.25, …, 2}.
+
 ## 2. Influence feature on fields
 
 The location-model feature was untestable (b̂ was a function of s², CLAUDE.md §3i). On fields it is defined from paired templates, as the user decided:
@@ -48,7 +64,7 @@ Classifiers (definitions fixed in CLAUDE.md §3h; **not changed**): C1 (two chec
 
 Remedies (the matching remedy per class: A1 none, D2 prior widening, D1 robust, D3 none):
 - **none:** the unchanged amortized posterior.
-- **widen:** retrain or re-condition with a wider prior (the field analogue of τ → 3τ): NPE retrained on the box widened by 3× about its centre, or an importance reweighting of the unchanged posterior to the widened prior (cheaper; INFERRED: valid only while the likelihood region stays inside the training box). **OPEN detail to state before running.**
+- **widen:** retrain the NPE on the prior box widened by 3× about its centre (the field analogue of τ → 3τ; ln A ∈ [−3, 3], n ∈ [−1, 5]). Reweighting the unchanged posterior is not used: it is invalid outside the training box.
 - **robust (OPEN — user decision (ii)):** the field analogue of the contamination posterior. Candidates, not chosen:
   1. *Template-corrected posterior:* shift the summary by the paired-template estimate (x_obs − Δ̂_K) and use the unchanged NPE (a bias correction using the K paired runs).
   2. *Summary alignment (MMD):* the PLAN.md baseline, an MMD penalty between simulated and observed summary batches, trained in torch (CPU for flow, MPS for the CNN).
@@ -97,7 +113,7 @@ No NPE is retrained for Part B. The frozen artifacts are the Part A ensembles, t
 | H1, tenfold clause | ratio γ²(fixed higher-order summary) / γ²(PS) | ≥ 10 anywhere ⇒ clause not falsified for that profile (it was falsified in development, max 3.57) | §3b, §3f D1 |
 | H1, area clause | ratio of the lognormal-PS γ² across N ∈ {64, 128, 256, 512} in the controlled scan (k ∈ [0.49, 5]) | factor > 2 for any profile ⇒ the area clause fails | §3b (M2c) |
 | H2, accuracy | median relative error in the 0.1–1σ band, paired, K ∈ {1, 5, 25} | ≤ 0.25 pass, ≥ 0.5 fail, between = intermediate | `thresholds.yaml: h2_relative_error` |
-| H2, comparative | map (b) against direct and Fisher, bootstrap intervals | "better than the information-matched baselines" requires map (b)'s interval strictly below direct's; otherwise not met (as in M4/M5) | §3d |
+| H2, comparative | map (b) against direct and Fisher | paired bootstrap difference (map (b) − baseline) of the per-case relative error, with its 95% interval **entirely below 0, against direct AND Fisher** (the M4 reading of §3d); otherwise the comparative clause is not met (as in M4/M5) | §3d |
 | H2, unpaired | measured error / floor 1/(|b|√K) at K = 5, 0.1–1σ band | ratio ≈ 1 or above (no method meets 0.25 on the band) is the registered expectation; ratio well below 1 would contradict the floor | §3d, §3e |
 | H2, flag | flag v2 hit rate and false-alarm rate (paired) | hit ≥ 0.8 at false alarms ≤ 10% | §3d; undefined if there are no genuine first-order failures |
 | H3, classification | C2 balanced accuracy over detectable scenarios (power ≥ 0.5 per class), scenario bootstrap | ≥ 0.8 (`h3_balanced_accuracy_min`); falsifier: any class recall interval includes 0.25 (`class_recall_chance`) | `thresholds.yaml`; CLAUDE.md §3h |
@@ -125,7 +141,7 @@ Reporting: every table lists the development value next to the held-out value; v
 | Seal verification | < 1 min | hashing and one pytest module |
 | Part A: field class simulators + checks + Monte Carlo nulls (20,000 per field type, N, summary; 4 cells; PS/ℓ1) | 15–25 min | the M2 null took 6–98 s per cell at 8 workers (`gofnull` meta); the prior-predictive null adds one more per cell |
 | Part A: paired-template b̂, map (b), C1/C2/C3 fit and test on the grid | 20–40 min | M4 cell ≈ 4–5 min on 4 processes (`results/wp2inf` meta: 210–320 s per cell); one cell per (field, N, summary) = 8 cells ≈ 35 min; classifiers are seconds (M6 grid: 70 s) |
-| Part A: remedies (widen via reweighting) | 5 min; widen via NPE retraining on the 3× box 8 cells × 3 seeds ≈ 30–40 min | M3: 24 NPEs in 18 min wall (4 jobs); 12 lognormal in 7.5 min |
+| Part A: remedies (widen: NPE retraining on the 3× box) | 8 cells × 3 seeds ≈ 30–40 min | M3: 24 NPEs in 18 min wall (4 jobs); 12 lognormal in 7.5 min |
 | Part A: robust remedy | template-corrected: ~0 (reuses b̂); MMD alignment: 10–30 min per configuration on CPU (SPECULATIVE; no measurement exists) | depends on decision (ii) |
 | Part A total | about 1.5–2.5 h wall (INFERRED), plus the MMD option | sums above |
 | Part B, H1: held-out WP1 grid, both fields, 4 areas, 3 summaries, held-out profiles | 5–10 min + Monte Carlo nulls cached or ≈ 5 min | `wp1` run 2–83 s per cell; the lognormal grid reran in ≈ 4 min of simulation |
