@@ -248,6 +248,8 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 
 **Part B, qualitative expectations (SPECULATIVE; no thresholds; written after opening and before any held-out run, 29 Dec 2026).** pixel_window: large and detectable, with leakage (posterior outside the prior box) likely on PS. sparse_artifacts: PS sees mostly a white floor (partly absorbed), while ℓ1 and the CNN detect it. H-osc: mostly orthogonal to the model, small bias. H-lowk: visible only at large N (kb = 0.3 against 2k_f). H-floor: a high-k excess, partly absorbed into n.
 
+**Part B, first full run aborted (29 Dec 2026, 23:46:55Z; commit e86aa7f).** Reason: in the H2 NPE step, sbi rejection sampling needs about 7 min per call before it raises LowAcceptanceError (0% acceptance), and pixel_window failed at every m in the Gaussian PS cells; the amplitude-free copies repeat identical failing calls, so the projection grew to 9 h or more. Stopped by PID (51499 and its workers) after H1 and 6 of 8 H2 cells; 18 failures recorded (Gaussian PS, N = 64 and 128, pixel_window, theta0 #0, m = 0.25, 0.5, 1). Outputs kept unread in `results/m7partB_aborted_20261229T234655Z/`. Technical-lead decision: option C, an exact cache of failed calls (key: SHA-256 of input bytes, member parameters, seed, sample count, batch), no change to what counts as a failure; restart from scratch on the new commit.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.

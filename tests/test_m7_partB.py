@@ -530,3 +530,87 @@ def test_a_row_is_undefined_only_if_all_its_cases_fail():
     for c in V.H2_NPE_ROWS:
         assert vt.verdict[c] == "UNDEFINED (all 40 cases: posterior outside prior box)"
     assert vt.verdict["v_h2_acc_cnn"] == "map (b) PASS" and vt.verdict["v_resid"] == "PASS"
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# exact cache of failed rejection calls (technical-lead decision 29 Dec, option C)
+# ---------------------------------------------------------------------------------------------------------------------------------
+@pytest.mark.skipif(not NPE_DIR.exists(), reason="frozen NPEs not present")
+def test_a_cached_failure_gives_rows_bitwise_identical_to_a_fresh_one(tmp_path, monkeypatch, hooked):
+    from msbi import wp2
+    cfg, ens = _wp2_ens()
+    th0 = np.array([[0.1, 2.05]])
+    kw = dict(ks=(1, 5, 25), S_truth=50, S_direct=50, n_fwd=32, n_fid=75, n_alt=50, n_sets=2, set_size=25, n_truth=25, n_a1=25, log=lambda *_: None)
+    pix, ks, _ = P.load_family(_standin_root(tmp_path), "pixel")
+    P.install(pix, ks)
+    monkeypatch.setenv(P.ENV_CACHE, str(tmp_path / "cache"))
+    monkeypatch.setenv(P.ENV_HITS, str(tmp_path / "hits.jsonl"))
+    P._STATE["failures"] = []
+    fe = _FailOn(ens, "S1")
+    fresh = wp2.run_cell_m4("gaussian", 64, "ps", th0, fe, cfg, ["S1", "O1"], [1.0], **kw)[0]
+    assert fe.raised == 3 and len(list((tmp_path / "cache").glob("*.npz"))) == 3 and not (tmp_path / "hits.jsonl").exists()
+    fe2 = _FailOn(ens, "S1")
+    cached = wp2.run_cell_m4("gaussian", 64, "ps", th0, fe2, cfg, ["S1", "O1"], [1.0], **kw)[0]
+    assert fe2.raised == 0                                                         # no rejection attempted: all three calls hit
+    assert cached.equals(fresh)
+    hits = P.aggregate_hits(tmp_path / "hits.jsonl")
+    assert hits["n"] == 3 and sorted(h["call"] for h in hits["hits"]) == ["direct_paired", "direct_unpaired", "truth"]
+    rec = P._STATE["failures"]
+    assert len(rec) == 6 and sum("cache_hit" in r for r in rec) == 3
+
+
+def _fake_case_call(g, x, xa=None):
+    """Call g as wp2.run_cell_m4 does, with the frame locals _wp2_case reads."""
+    def run_cell_m4():
+        field, N, summary, t, p, m = "gaussian", 64, "ps", 0, "S1", 1.0
+        lo, hi = np.array([-1.0, 1.0]), np.array([1.0, 3.0])
+        xa, xu = xa_, None
+        return g(xa[:3]), (field, N, summary, t, p, m, lo, hi, xa, xu)
+    xa_ = x if xa is None else xa
+    return run_cell_m4()[0]
+
+
+def test_cache_misses_on_other_bytes_or_seed_and_never_stores_a_success(tmp_path, monkeypatch, hooked):
+    from sbi.samplers.rejection.rejection import LowAcceptanceError
+    import torch
+    calls = []
+
+    class Net(torch.nn.Module):
+        def __init__(self, w):
+            super().__init__()
+            self.w = torch.nn.Parameter(torch.tensor([w]))
+
+    class Ens:
+        def __init__(self, w, fail):
+            self.members, self.fail = [Net(w)], fail
+
+    def pmf(ens, S, seed, batch=1000):
+        def f(x):
+            calls.append((type(ens).__name__, seed))
+            if isinstance(ens, Ens) and ens.fail:
+                raise LowAcceptanceError("injected")
+            return np.asarray(x, dtype=float)[:, :2] * 0 + seed
+        return f
+    monkeypatch.setenv(P.ENV_CACHE, str(tmp_path / "cache"))
+    monkeypatch.setenv(P.ENV_HITS, str(tmp_path / "hits.jsonl"))
+    P._STATE["failures"] = []
+    x = np.arange(12, dtype=float).reshape(4, 3)
+    ens = Ens(0.5, True)
+    a = _fake_case_call(P.isolate_sampling_failures(pmf, ens, 10, 7), x)          # fresh failure: rejection, then box projection
+    assert calls == [("Ens", 7), ("BoxEnsemble", 7)]
+    b = _fake_case_call(P.isolate_sampling_failures(pmf, ens, 10, 7), x)          # same bytes, posterior, seed, S: a hit
+    assert np.array_equal(a, b) and len(calls) == 2
+    _fake_case_call(P.isolate_sampling_failures(pmf, ens, 10, 7), x + 1e-3)       # other bytes: a miss
+    assert len(calls) == 4
+    _fake_case_call(P.isolate_sampling_failures(pmf, ens, 10, 8), x)              # other seed: a miss
+    assert len(calls) == 6
+    _fake_case_call(P.isolate_sampling_failures(pmf, ens, 11, 7), x)              # other sample count: a miss
+    assert len(calls) == 8
+    _fake_case_call(P.isolate_sampling_failures(pmf, Ens(0.6, True), 10, 7), x)   # other member parameters: a miss
+    assert len(calls) == 10
+    n_cached = len(list((tmp_path / "cache").glob("*.npz")))
+    assert n_cached == 5 and P.aggregate_hits(tmp_path / "hits.jsonl")["n"] == 1
+    ok = Ens(0.5, False)
+    for _ in range(2):                                                            # successes are never cached: each call samples
+        _fake_case_call(P.isolate_sampling_failures(pmf, ok, 10, 9), x)
+    assert len(calls) == 12 and len(list((tmp_path / "cache").glob("*.npz"))) == n_cached

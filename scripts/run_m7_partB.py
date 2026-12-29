@@ -56,6 +56,7 @@ import heldout_pixel as HX  # noqa: E402
 SEAL_REL, KS_REL, PIX_REL = "configs/heldout.sha256", "configs/heldout.yaml", "configs/heldout_pixel.yaml"
 PIXEL_PROFILES, KSPACE_PROFILES = list(HX.NAMES), list(HK.NAMES)
 ENV_ROOT, ENV_FAM, ENV_WARN, ENV_FAIL = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES", "MSBI_PARTB_WARNLOG", "MSBI_PARTB_FAILLOG"
+ENV_CACHE, ENV_HITS = "MSBI_PARTB_FAILCACHE", "MSBI_PARTB_CACHEHITS"
 AMPLITUDE_FREE = list(PIXEL_PROFILES)                                   # profiles without an amplitude: m copies must be identical (WP1/WP2/CNN)
 CONFIGS = {  # step -> [(Part A config, held-out config)]
     "h1": [("wp1_lognormal", "wp1_heldout"), ("wp1_controlled", "wp1c_heldout"), ("wp1_physical_q", "wp1pq_heldout")],
@@ -195,10 +196,67 @@ def _wp2_case(x):
     return case, call, (np.asarray(loc["lo"]), np.asarray(loc["hi"]))
 
 
+# Exact cache of failed calls (technical-lead decision 29 Dec, option C). A call is fully determined by its input bytes, the posterior
+# (the member networks' parameters), the seed, the sample count and the batch size (wp2.posterior_mean_fn seeds torch on every call),
+# so a call identical in all of these fails identically and its box-projected result is bitwise the same. Amplitude-free profiles
+# repeat byte-identical calls at every m; the cache skips the repeats. Only failures are cached; a success is never stored. The cache
+# lives in this run's results folder (MSBI_PARTB_FAILCACHE) and every hit is logged (MSBI_PARTB_CACHEHITS -> meta.json).
+_ENS_IDS = {}
+
+
+def _posterior_id(ens):
+    """SHA-256 of the wrapper chain's type names and every member network's parameters (names, dtypes, shapes, bytes)."""
+    import torch
+    if id(ens) in _ENS_IDS and _ENS_IDS[id(ens)][0] is ens:
+        return _ENS_IDS[id(ens)][1]
+    h = hashlib.sha256()
+
+    def walk(o, depth=0):
+        if depth > 6 or o is None:
+            return
+        h.update(type(o).__name__.encode())
+        if isinstance(o, torch.nn.Module):
+            for k, v in o.state_dict().items():
+                t = v.detach().cpu().contiguous()
+                h.update(f"{k}|{t.dtype}|{tuple(t.shape)}".encode())
+                h.update(t.numpy().tobytes())
+            return
+        for attr in ("members", "ens", "posterior_estimator", "cnn", "flow"):
+            v = getattr(o, attr, None)
+            for x in (v if isinstance(v, (list, tuple)) else [v]):
+                walk(x, depth + 1)
+    walk(ens)
+    _ENS_IDS[id(ens)] = (ens, h.hexdigest())
+    return _ENS_IDS[id(ens)][1]
+
+
+def failure_key(x, ens, S, seed, batch):
+    x = np.ascontiguousarray(np.asarray(x, dtype=np.float32))                # the bytes the posterior actually receives
+    h = hashlib.sha256()
+    h.update(f"{x.shape}|{S}|{seed}|{batch}|{_posterior_id(ens)}".encode())
+    h.update(x.tobytes())
+    return h.hexdigest()
+
+
 def isolate_sampling_failures(orig_pmf, ens, S, seed, batch=1000):
     f = orig_pmf(ens, S, seed, batch)
 
     def g(x):
+        cache = os.environ.get(ENV_CACHE)
+        key = None
+        if cache and _wp2_case(x) is not None:
+            key = failure_key(x, ens, S, seed, batch)
+            hit = Path(cache) / f"{key}.npz"
+            if hit.exists():
+                case, call, _ = _wp2_case(x)
+                z = np.load(hit)
+                first = json.loads(str(z["record"]))
+                rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=first["message"], cache_hit=key)
+                _log_failure(rec)
+                if os.environ.get(ENV_HITS):
+                    with open(os.environ[ENV_HITS], "a") as fh:
+                        fh.write(json.dumps(dict(key=key, case=case, call=call, first=dict((k, first[k]) for k in FAIL_ID))) + "\n")
+                return z["means"]
         try:
             return f(x)
         except Exception as e:                                     # noqa: BLE001
@@ -210,12 +268,35 @@ def isolate_sampling_failures(orig_pmf, ens, S, seed, batch=1000):
             case, call, (lo, hi) = found
             from msbi import m7
             rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=str(e).splitlines()[0][:200])
-            _STATE["failures"].append(rec)
-            if os.environ.get(ENV_FAIL):
-                with open(os.environ[ENV_FAIL], "a") as fh:
-                    fh.write(json.dumps(rec) + "\n")
-            return orig_pmf(m7.BoxEnsemble(ens, lo, hi), S, seed, batch)(x)
+            _log_failure(rec)
+            means = orig_pmf(m7.BoxEnsemble(ens, lo, hi), S, seed, batch)(x)
+            if cache:
+                key = key or failure_key(x, ens, S, seed, batch)
+                Path(cache).mkdir(parents=True, exist_ok=True)
+                tmp = Path(cache) / f".{key}.{os.getpid()}.npz"
+                np.savez(tmp, means=means, record=np.array(json.dumps(rec)))
+                os.replace(tmp, Path(cache) / f"{key}.npz")
+            return means
     return g
+
+
+FAIL_ID = ("field", "N", "summary", "theta0_idx", "profile", "amp", "call")
+
+
+def _log_failure(rec):
+    _STATE["failures"].append(rec)
+    tagk = "K-SPACE " if rec["profile"] in HK.NAMES else ""
+    print(f"{tagk}SAMPLING FAILURE{' (cache hit)' if 'cache_hit' in rec else ''}: {rec['field']} N={rec['N']} {rec['summary']} profile {rec['profile']} "
+          f"m={rec['amp']} theta0 #{rec['theta0_idx']} call {rec['call']} at {time.strftime('%Y-%m-%dT%H:%M:%S')}", flush=True)
+    if os.environ.get(ENV_FAIL):
+        with open(os.environ[ENV_FAIL], "a") as fh:
+            fh.write(json.dumps(rec) + "\n")
+
+
+def aggregate_hits(logfile):
+    p = Path(logfile)
+    recs = [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+    return dict(n=len(recs), hits=recs)
 
 
 def aggregate_failures(logfile):
@@ -427,15 +508,19 @@ def main(argv=None):
     rid = f"partB-{hashlib.sha256(json.dumps([head, a.scale, a.suffix, a.families, names], sort_keys=True).encode()).hexdigest()[:8]}"
     d = ROOT / "results" / ("m7partB" + a.suffix) / rid
     (d / "configs").mkdir(parents=True, exist_ok=True)
-    wlog, flog = d / "warnings.jsonl", d / "sampling_failures.jsonl"
-    wlog.unlink(missing_ok=True)
-    flog.unlink(missing_ok=True)
-    os.environ[ENV_WARN], os.environ[ENV_FAIL] = str(wlog), str(flog)
+    wlog, flog, hlog, cdir = d / "warnings.jsonl", d / "sampling_failures.jsonl", d / "cache_hits.jsonl", d / "failure_cache"
+    for x in (wlog, flog, hlog):
+        x.unlink(missing_ok=True)
+    if cdir.exists():
+        import shutil
+        shutil.rmtree(cdir)
+    os.environ[ENV_WARN], os.environ[ENV_FAIL], os.environ[ENV_CACHE], os.environ[ENV_HITS] = str(wlog), str(flog), str(cdir), str(hlog)
     capture_warnings(wlog)
 
     def save():
         meta["warnings"] = aggregate_warnings(wlog)
         meta["sampling_failures"] = aggregate_failures(flog)
+        meta["failure_cache_hits"] = aggregate_hits(hlog)
         (d / "meta.json").write_text(json.dumps(meta, indent=2))
     for step in a.steps:
         ts = time.time()
