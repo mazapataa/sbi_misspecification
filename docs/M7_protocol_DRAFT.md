@@ -4,7 +4,7 @@ Status: a draft for the user's review. **No M7 experiment has been run, and `con
 
 ## 0. What M7 is (PLAN.md)
 
-Apply C1, C2 and routing to the field testbeds (field summaries, M4/M5 influence maps); add always-on baselines; **load the sealed held-out family for the first time** and re-run the H1, H2 and H3 evaluations on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
+Apply remedy comparison to the field testbeds (field summaries, M4/M5 influence maps); add always-on baselines; **load the sealed held-out family for the first time** and re-run the H1, H2 and H3 evaluations on it, unchanged (CLAUDE.md rule 6). Notebook `10_wp3_fields_and_heldout` (the name `07` in PLAN.md is taken by the M4c notebook; notebooks 06–09 exist).
 
 The M7 work has two parts that must stay separate:
 - **Part A (development fields; no sealed file).** WP3 on the testbeds with the development profiles S1–S5/T1/O1. Used to fix the field regimes, the classifiers and the remedies **before** the sealed family is touched.
@@ -48,6 +48,8 @@ Range over the 8 cells (Gaussian and lognormal × N ∈ {64, 128} × PS and ℓ1
 
 ## 2. Influence feature on fields
 
+**SUPERSEDED (user decision 29 Dec 2026; CLAUDE.md §3j): the influence feature is not tested on fields. It is redundant by construction (M6) and M7 does not route. The text below is kept for the record only; nothing in it is run.**
+
 The location-model feature was untestable (b̂ was a function of s², CLAUDE.md §3i). On fields it is defined from paired templates, as the user decided:
 
 b̂ = I(x_obs) · Δ̂_K,  with Δ̂_K = mean of K paired differences (alternative simulator minus training simulator, common seeds, at the reference θ), K ∈ {1, 5} (≤ 5 by the budget).
@@ -73,7 +75,7 @@ Remedies (the matching remedy per class: A1 none, D2 prior widening, D1 robust, 
   **OPEN — user decision (ii): which of 1–3 is "the field robust remedy" used in the always-robust policy.**
 - **Always-on policies:** always-none, always-widen, always-robust, plus the oracle (true class known). Routed policies: C1, C2, C3.
 
-**OPEN — user decision (i): cost-sensitive routing, yes or no.** M6 found routing by C1/C2 loses to always-robust because true-D1 datasets routed away from robust cost +0.130 (133% of the 0.098 gap) while D2 widening saves only 0.026 (SOURCED: `scripts/diagnostics/m6_evidence.py`). Cost-sensitive routing would route to "robust" unless the evidence for another class exceeds a loss-weighted threshold (a decision-theoretic rule on the class probabilities). It changes C2's decision rule, not its features, and it would have to be fitted on development data only. **If "no": the policies are exactly those of M6 and the routing clause is tested as written. If "yes": the cost matrix and its fitting data must be fixed and registered in CLAUDE.md before Part A is run, and the H3 routing clause is judged against always-robust with the same costs.**
+**RESOLVED: withdrawn, M7 does not route (user, 28 Dec 2026).** Original text kept for the record: cost-sensitive routing, yes or no. M6 found routing by C1/C2 loses to always-robust because true-D1 datasets routed away from robust cost +0.130 (133% of the 0.098 gap) while D2 widening saves only 0.026 (SOURCED: `scripts/diagnostics/m6_evidence.py`). Cost-sensitive routing would route to "robust" unless the evidence for another class exceeds a loss-weighted threshold (a decision-theoretic rule on the class probabilities). It changes C2's decision rule, not its features, and it would have to be fitted on development data only. **If "no": the policies are exactly those of M6 and the routing clause is tested as written. If "yes": the cost matrix and its fitting data must be fixed and registered in CLAUDE.md before Part A is run, and the H3 routing clause is judged against always-robust with the same costs.**
 
 Metrics (as in M6): mean |posterior-mean error| in posterior-s.d. units and coverage error (mean of |HPD68 − 0.68| and |HPD95 − 0.95|), equal-weight mean over the four classes, per scenario; paired differences against the best always-on remedy with a bootstrap over scenarios (B = 2000, seed 0). Recall intervals: scenario bootstrap, not Wilson (§3i).
 
@@ -100,10 +102,9 @@ python scripts/make_summary.py                                              # DP
 # H2 (WP2): paired and unpaired templates, K in {1, 5, 25}, 3-seed ensembles, same NPEs as M4
 python scripts/run_wp2.py configs/wp2_influence_heldout.yaml --processes 4
 python scripts/run_wp2_cnn.py configs/wp2_cnn_heldout.yaml                 # CNN summary, per-seed posteriors, MPS
-# H3 (WP3): classes and routing on the fields, frozen classifiers and remedies
-python scripts/run_wp3_fields.py configs/wp3_fields_heldout.yaml           # to build
+# H3 (WP3): not run in M7 (no classification or routing; remedy comparison only, user decision 28 Dec 2026). The remedy rows of §4.4 are evaluated by the Part A scripts (run_m7_dev.py, run_m7_mixture.py) pointed at the held-out family.
 ```
-No NPE is retrained for Part B. The frozen artifacts are the Part A ensembles, the CNN seeds, the C2 lookup tables and C3 models, and the Monte Carlo nulls.
+No NPE is retrained for Part B. The frozen artifacts are the Part A ensembles, the CNN seeds, the widened NPEs and the Monte Carlo nulls.
 
 **4.4 Decision thresholds, per hypothesis (all from `configs/thresholds.yaml` or earlier registrations; none changed after seeing results).**
 
@@ -119,7 +120,6 @@ No NPE is retrained for Part B. The frozen artifacts are the Part A ensembles, t
 | **Remedy: template-corrected bias removal** *(registered after Part A, 29 Dec 2026)* | residual bias = norm over (ln A, n) of the mean signed error in σ units over the realizations of a (cell, θ0, profile, m) group, after correction with K = 5 paired runs and θ_ref = the uncorrected posterior mean; the median over groups whose uncorrected bias norm is ≥ 0.5σ, against the same statistic on matched A1 groups (no discrepancy, no correction) with the same number of realizations (the floor) | pass: residual ≤ floor + 0.05σ. Development value: residual 0.184σ (≥ 0.5σ groups; 0.172 at ≥ 1σ, 0.170 at ≥ 2σ) against a floor of 0.160σ, so the margin 0.05σ is met (0.184 ≤ 0.210) | CLAUDE.md §3k (post hoc diagnostic `m7_dev_posthoc_bias_removal.csv`) |
 | **Remedy: harm/gain symmetry** *(registered after Part A, 29 Dec 2026)* | break-even trust p* = harm_A1 / (harm_A1 + gain_D1) per (cell, profile, m) at K = 5, θ_ref = posterior mean, for groups with gain ≥ 0.3σ | pass: p* ∈ [0.4, 0.6] for every such group (a larger p* signals template noise or a θ_ref error). Development: 44 of 44, median 0.498 | §3k, prediction 2 |
 | **Remedy: widen** *(registered after Part A, 29 Dec 2026)* | (a) D2 error of widen minus none per truth × cell; (b) pooled paired difference widen − none of the mean error on A1, D1 and O1, 95% case-bootstrap interval | pass: (a) negative in **every** truth × cell, and (b) the interval inside [−0.05σ, +0.05σ] for each of the three classes. Development: (a) 64 of 64; (b) A1 +0.027 [0.013, 0.042], D1 −0.011 [−0.012, −0.010], O1 −0.012 [−0.014, −0.010] | §3k, prediction 3 (error part) |
-| Influence feature | Spearman ρ and label agreement C1 vs C2 | C1 = C2 on ≥ 99% ⇒ redundant (recorded, not used for claims) | this draft (Part A) |
 
 *Design note (user decision, 28 Dec 2026): M7 compares remedies and does not route, so the H3 classification and routing rows were removed from this table when the remedy rows were registered (after Part A, before any Part B step). The H1 and H2 rows are unchanged.*
 
@@ -131,9 +131,9 @@ Reporting: every table lists the development value next to the held-out value; v
 
 1. Field prior-predictive and posterior-predictive checks with Monte Carlo nulls (per field type, N, summary).
 2. Field class simulators (A1 / D2 / D1 / D3 analogues) and the severity grid.
-3. Paired-template b̂ and the C2 features on fields; Part A redundancy test.
+3. ~~Paired-template b̂ and the C2 features on fields; Part A redundancy test.~~ Withdrawn (CLAUDE.md §3j).
 4. The field robust remedy (after decision (ii)); widened-prior remedy.
-5. `scripts/run_wp3_fields.py`, configs, tests (analytic checks first, rule 3).
+5. ~~`scripts/run_wp3_fields.py`~~ Withdrawn (no routing); replaced by `scripts/run_m7_dev.py` and `scripts/run_m7_mixture.py` (built).
 6. Held-out loader `src/msbi/heldout.py` and the pixel-space operators; tests on a synthetic stand-in only.
 7. Notebook `10_wp3_fields_and_heldout`.
 
@@ -151,7 +151,7 @@ Reporting: every table lists the development value next to the held-out value; v
 | Part B, H1: held-out WP1 grid, both fields, 4 areas, 3 summaries, held-out profiles | 5–10 min + Monte Carlo nulls cached or ≈ 5 min | `wp1` run 2–83 s per cell; the lognormal grid reran in ≈ 4 min of simulation |
 | Part B, H2: held-out M4/M4b cells (8 cells, paired and unpaired, 3 K) | 35–45 min on 4 processes | M4 + M4b cells measured at ≈ 4–5 min each |
 | Part B, H2: CNN (3 MPS seeds, frozen) | 10–15 min inference and influence maps | M5 influence maps ≈ 0.7 h at the Linux scale; measured CNN-cell runs a few minutes each on MPS |
-| Part B, H3: frozen classifiers and remedies on the held-out fields | 15–30 min | as Part A's scenario grid, no training |
+| Part B, remedy rows (none, widen, template-corrected, p = 0.5 mixture) on the held-out fields | 30–60 min (INFERRED) | Part A evaluation 2,841 s and the mixture 931 s on 8 cells; no training |
 | Part B total | about 1.5–2 h wall (INFERRED) | sums above |
 | Held-out loader and pixel operators, tests | development time, not compute | — |
 
@@ -159,6 +159,6 @@ All runs go in the background with logs under `results/<exp>/<run_id>/log.txt` (
 
 ## 7. Questions for the user before M7 starts
 
-1. **OPEN — user decision (i):** cost-sensitive routing, yes or no (section 3).
+1. ~~User decision (i): cost-sensitive routing~~ — resolved: withdrawn, no routing (28 Dec 2026).
 2. **OPEN — user decision (ii):** the field "robust" remedy (section 3).
 3. The D2 field analogue (how far outside the prior's bulk, inside the box) and the severity grid for Part A (section 1).
