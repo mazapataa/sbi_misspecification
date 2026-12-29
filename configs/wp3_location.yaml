@@ -1,0 +1,17 @@
+# M6 / WP3 analytic grid: the location model (CLAUDE.md sec. 2), severity grid of PLAN.md M6. Nothing here refers to the sealed held-out family.
+experiment: wp3
+seed: 20261229
+tau: 1.0
+alpha: 0.05
+b_tol: 0.3                         # influence-flag threshold, configs/thresholds.yaml
+n: [25, 100, 400]
+eps: [0.01, 0.02, 0.05, 0.1, 0.2]  # D1: contamination fraction (shift +5)
+offset: [2, 3, 4, 6]               # D2: mu = +-offset tau
+yshift: [1, 2, 3, 5]               # D3: ybar shifted by yshift / sqrt(n)
+mixtures:                          # severity per component (names list the regimes present)
+  - {name: "D1+D2", eps: 0.05, offset: 4}
+  - {name: "D1+D3", eps: 0.05, yshift: 3}
+  - {name: "D2+D3", offset: 4, yshift: 3}
+  - {name: "D1+D2+D3", eps: 0.05, offset: 4, yshift: 3}
+M_test: 4000                       # datasets per batch (per class, severity and n)
+M_train: 1000                      # per severity batch, for C2 (lookup) and C3 (gradient boosting); independent seeds
