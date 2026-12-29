@@ -27,7 +27,7 @@ Severity grid (to be fixed in Part A, by the user): profiles {S1–S4, T1} for D
 
 **Checks on fields (INFERRED, to be built).**
 - Prior-predictive check: the posterior-mean distance of the observation's summary from the prior-predictive summary distribution (Mahalanobis with the simulated Hartlap covariance at the prior mean, p-value from a Monte Carlo null at prior draws). Needs its own A1 null (the lesson of §3b: the χ² reference is not trusted; use a Monte Carlo null of 20,000 replicates per field type, N and summary).
-- Model (posterior-predictive) check: the GoF rule `checks.null_statistics` (§3c), at the posterior mean, **requires a θ-dependent null (grid of nulls over the prior box, interpolated critical value); validity check: A1 rejection 0.05 ± 0.01 at 10 random θ.**
+- Model (posterior-predictive) check: the GoF rule `checks.null_statistics` (§3c), at the posterior mean, **requires a θ-dependent null (grid of nulls over the prior box, interpolated critical value); validity check: A1 rejection 0.05 ± 0.01 at 10 random θ. Not required under the M7 design (remedy comparison, no routing; user decision 28 Dec 2026): the grid is not built.**
 - **GoF power caveat carried from §3e:** these checks can have power < α for suppression-type discrepancies (mean statistic 0.92–0.94 of the null); report each check's power per cell, as in M6 `m6_power_per_cell.csv`.
 
 ## 1b. Predicted field-D1 detectability (pre-registered, 28 Dec 2026, before any Part A run)
@@ -142,7 +142,7 @@ Reporting: every table lists the development value next to the held-out value; v
 | Part A: field class simulators + checks + Monte Carlo nulls (20,000 per field type, N, summary; 4 cells; PS/ℓ1) | 15–25 min | the M2 null took 6–98 s per cell at 8 workers (`gofnull` meta); the prior-predictive null adds one more per cell |
 | Part A: paired-template b̂, map (b), C1/C2/C3 fit and test on the grid | 20–40 min | M4 cell ≈ 4–5 min on 4 processes (`results/wp2inf` meta: 210–320 s per cell); one cell per (field, N, summary) = 8 cells ≈ 35 min; classifiers are seconds (M6 grid: 70 s) |
 | Part A: remedies (widen: NPE retraining on the 3× box) | 8 cells × 3 seeds ≈ 30–40 min | M3: 24 NPEs in 18 min wall (4 jobs); 12 lognormal in 7.5 min |
-| Part A: θ-dependent GoF null grid (§1) | one grid point (20,000 replicates, PS, 4 workers): 4.2 s (Gaussian N = 64), 8.6 s (Gaussian N = 128), 5.4 s (lognormal N = 64), 12.5 s (lognormal N = 128), measured by `scripts/diagnostics/gof_null_gridpoint_runtime.py`; total = points × these (grid size not yet fixed; e.g. 100 points ≈ 7, 14, 9 and 21 min for the four cells, 51 min in all, one summary) | measured, one point per cell |
+| Part A: θ-dependent GoF null grid (§1) — **not required under the M7 design (remedy comparison, no routing; user decision 28 Dec)**; the numbers are kept for reference | one grid point (20,000 replicates, PS, 4 workers): 4.2 s (Gaussian N = 64), 8.6 s (Gaussian N = 128), 5.4 s (lognormal N = 64), 12.5 s (lognormal N = 128), measured by `scripts/diagnostics/gof_null_gridpoint_runtime.py`; total = points × these (grid size not yet fixed; e.g. 100 points ≈ 7, 14, 9 and 21 min for the four cells, 51 min in all, one summary) | measured, one point per cell |
 | Part A: robust remedy | template-corrected: ~0 (reuses b̂); MMD alignment: 10–30 min per configuration on CPU (SPECULATIVE; no measurement exists) | depends on decision (ii) |
 | Part A total | about 1.5–2.5 h wall (INFERRED), plus the MMD option | sums above |
 | Part B, H1: held-out WP1 grid, both fields, 4 areas, 3 summaries, held-out profiles | 5–10 min + Monte Carlo nulls cached or ≈ 5 min | `wp1` run 2–83 s per cell; the lognormal grid reran in ≈ 4 min of simulation |
@@ -159,4 +159,3 @@ All runs go in the background with logs under `results/<exp>/<run_id>/log.txt` (
 1. **OPEN — user decision (i):** cost-sensitive routing, yes or no (section 3).
 2. **OPEN — user decision (ii):** the field "robust" remedy (section 3).
 3. The D2 field analogue (how far outside the prior's bulk, inside the box) and the severity grid for Part A (section 1).
-4. Whether the widened-prior remedy is retraining or reweighting (section 3).

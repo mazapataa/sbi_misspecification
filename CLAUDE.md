@@ -172,6 +172,34 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Whitened map-difference metric** (§3f D3, 28 Dec 2026): ‖(I_a − I_b)C^{1/2}‖_F / ‖I_b C^{1/2}‖_F replaces the unweighted norm as the headline.
 - **Influence feature untestable in M6** (§3i, 28 Dec 2026): b̂ is a deterministic function of s² in the location model; the test moves to M7 with paired-template b̂.
 
+## 3k. M7 Part A design (decision of 28 Dec 2026: remedy comparison, no routing) and its pre-registration (28 Dec 2026, before the Part A run)
+
+**Design decision (user, 28 Dec 2026).** M7 compares remedies; it does not route. No classifier, no routing policy and no θ-dependent GoF null grid are built for it (the grid stays in the draft as "not required"). The §3h/§3i M6 results are unchanged. Sealed files are not opened in Part A.
+
+**Classes** (field testbeds, development simulator only):
+- **A1**: the base simulator, no discrepancy. Two sets: (i) the five M4 θ0 (`theta0_seed` 20261226, ln A ∈ [−0.3, 0.3], n ∈ [1.7, 2.3]) with 40 realizations each, which are exactly the base-simulator versions of the D1/O1 realizations (same seeds), used for the break-even; (ii) 100 draws θ ~ uniform on the training box (ln A ∈ [−1, 1], n ∈ [1, 3]), one realization each.
+- **D1**: profiles S1–S4 and T1 at m ∈ {0.25, 0.5, 1, 1.5, 2}, at the five θ0, 40 realizations per (θ0, profile, m). All amplitudes; no detectability filter (§1b predicts none is detectable).
+- **O1**: the harmless control at the same m (5 θ0 × 5 m × 40).
+- **D2**: truths outside the training box at 1.25× and 1.5× the half-width along each parameter (ln A ∈ {±1.25, ±1.5} at n = 2; n ∈ {0.75, 0.5, 3.25, 3.5} at ln A = 0), all inside the 3× widened box, base simulator, 100 realizations each. The uncorrected NPE's edge-pinned posterior is the harm. (Its HPD credibility for a truth outside the box is 1, so it counts as not covered.)
+
+**Remedies.**
+- **none**: the 3-seed ensemble of `wp2npe2` (ln A ∈ [−1, 1], n ∈ [1, 3]).
+- **widen**: NPEs retrained on the 3× box (ln A ∈ [−3, 3], n ∈ [−1, 5]), 3 seeds per cell (24 NPEs, config `configs/m7_npe3x.yaml`, experiment `m7npe3x`, same architecture, 50,000 simulations, early stopping), used as a 3-seed mixture. Their calibration on 1,000 held-in 3×-prior simulations is reported, not gated.
+- **template-corrected**: x_corr = x_obs − Δ̂_K, with Δ̂_K the mean of K paired runs (common seeds, independent of the observation's seeds) of (alternative − base simulator) in the NPE's input space (log summary) at θ_ref, K ∈ {1, 5} (nested, from 5 paired runs), then the unchanged `none` ensemble at x_corr. **Primary θ_ref = the uncorrected posterior mean (one step).** Secondary: θ_ref = the true generating θ (θ0 for D1/O1/A1, the truth for D2 is not applicable). The template is always built from the D1 profile at amplitude m.
+- **Which template is applied to which data.** D1: its own profile and m. A1 and O1: each D1 profile's template at each m (A1: 25 templates; O1: the five D1 templates at its own m, plus O1's own template as a control). D2 gets only none and widen.
+
+**Unit and metrics.** Error = mean over the two parameters of |posterior mean − θ_true| / σ, with σ = the unchanged (`none`) posterior s.d. at the mean base-simulator log summary at θ_true (100 maps), the same unit for every remedy. Posterior means, HPD credibilities (as in `npe.calibration`) from 1,000 posterior samples per evaluation, seeded. Per class × remedy × K × cell: mean error, HPD68 and HPD95 coverage error (coverage − nominal, reported signed and in absolute value), each with a 95% percentile interval from a case (observation) bootstrap, B = 2000, observations resampled jointly across remedies. Cells: Gaussian and lognormal × N ∈ {64, 128} × PS and ℓ1. **Inclusion**: a (class, θ0, profile, m) group enters when θ† ± 3σ lies inside the training box (θ† = the mean of the `none` posterior means over its realizations; A1 prior draws: θ_true ± 3σ); 4σ is secondary; D2 is exempt by construction. Excluded groups are counted and reported, never dropped silently. Non-finite values: counted; expected 0.
+
+**Derived (EXPLORATORY).** Break-even trust p* = harm_A1 / (harm_A1 + gain_D1) per profile × m × cell × K, with harm_A1 = (corrected − none error) on the matched A1 set and gain_D1 = (none − corrected error) on the D1 set of that (profile, m); p* = 0 if harm ≤ 0, undefined (never worth correcting) if gain ≤ 0. Intervals from a bootstrap over realization indices (shared by the two sets).
+
+**Predictions (INFERRED; written before the run; each can fail).**
+1. Template-corrected removes most of the D1 bias at K = 5 with θ_ref = posterior mean: the median over D1 groups with none-error ≥ 0.5σ of (corrected error / none error) is ≤ 0.25 (paired M4: 1–2% relative error). K = 5 is no worse than K = 1 on pooled D1.
+2. Harm on A1 ≈ the bias removed on D1. By the symmetry of the error distribution, if the correction is accurate then harm_A1 ≈ gain_D1, so p* ≈ 0.5: |harm − gain| ≤ 0.25 max(harm, gain) for groups with gain ≥ 0.3σ, and p* ∈ [0.4, 0.6]. For |b| ≳ 2σ both ≈ |b|. A p* well above 0.6 would indicate template noise or θ_ref error.
+3. Widen helps only D2: it lowers the D2 error in every truth × cell and moves the pooled error and coverage error of A1, D1 and O1 by less than 0.1σ (and 0.02 in coverage), intervals included.
+4. The O1 own-template correction changes the O1 error by less than 0.1σ.
+
+**Compute.** Retraining 24 NPEs ≈ 45–60 min on the Mac (M3: 24 NPEs in 18 min at 4 jobs, wider box and heavier tails INFERRED to cost more); evaluation ≈ 94,000 posterior evaluations per cell at ≈ 8 ms ≈ 12.5 min per cell, 8 cells at 4 in parallel ≈ 25–30 min; simulation of the templates is minutes. Total ≈ 1.2–1.5 h.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
