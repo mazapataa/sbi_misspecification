@@ -122,9 +122,19 @@ def gaussian_variance(P, grid):
     return float(np.sum(w_full * Pk) / grid.L**2)
 
 
-def lognormal_from_gaussian(g, sigma2):
-    """exp(g - sigma^2/2): unit-mean lognormal field (1 + overdensity) from a zero-mean Gaussian field of variance sigma^2."""
-    return np.exp(g - sigma2 / 2)
+def lognormal_from_gaussian(g, sigma2=None, normalize=True):
+    """Per-map normalized lognormal field, 1 + delta = exp(g) / mean(exp(g)), from zero-mean Gaussian maps g (..., N, N).
+
+    Simulator decision of 28 Dec 2026 (m5-fix). The earlier form exp(g - sigma^2/2) used the *ensemble* variance
+    sigma^2(theta); because the k = 0 Gaussian mode is zero, mean(ln x) = -sigma^2(theta)/2 exactly for every map, a
+    noise-free function of theta (s.d. across maps 3e-8, F1) that real data do not have: an observed overdensity is
+    normalized by the map's own mean. Dividing by the empirical mean removes that constraint (sigma2 is accepted for
+    backward compatibility and is not used: it cancels in the normalization). `normalize=False` reproduces the pre-fix
+    simulator exp(g - sigma^2/2) (needs sigma2); it exists only to rerun the old M4/M5 results as a control (m5-fix F3)."""
+    if not normalize:
+        return np.exp(np.asarray(g) - sigma2 / 2)
+    x = np.exp(np.asarray(g) - np.max(g, axis=(-2, -1), keepdims=True))  # max-shift for stability; cancels below
+    return x / x.mean(axis=(-2, -1), keepdims=True)
 
 
 def lognormal_field(P, grid, rng, n=1):

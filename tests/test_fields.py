@@ -77,11 +77,26 @@ def P_small(k):  # a weak field (sigma_g^2 ~ 0.1) so that the lognormal moments 
 
 
 def test_lognormal_has_unit_mean():
+    # m5-fix (28 Dec 2026): every map is normalized by its own mean, so each map has mean exactly 1.
     grid = fields.Grid(64, 25.6)
     x = fields.lognormal_field(P_small, grid, np.random.default_rng(0), n=400)
-    per_map = x.mean(axis=(1, 2))
-    z = (per_map.mean() - 1.0) / (per_map.std(ddof=1) / np.sqrt(len(per_map)))
-    assert abs(z) < 4 and (x > 0).all()
+    assert (x > 0).all()
+    np.testing.assert_allclose(x.mean(axis=(1, 2)), 1.0, rtol=0, atol=1e-12)
+
+
+def test_lognormal_mean_log_varies_across_maps():
+    # m5-fix: before the fix mean(ln x) = -sigma^2(theta)/2 exactly for every map (s.d. across maps ~ 1e-8, F1), a noise-free
+    # function of theta that a CNN could read. After per-map normalization mean(ln x) must scatter from map to map.
+    grid = fields.Grid(64, 25.6)
+    g = fields.gaussian_field(P_small, grid, np.random.default_rng(5), n=300)
+    s2 = fields.gaussian_variance(P_small, grid)
+    old = np.exp(g - s2 / 2)  # the pre-fix simulator
+    assert np.log(old).mean(axis=(1, 2)).std() < 1e-12
+    new = fields.lognormal_from_gaussian(g, s2)
+    m = np.log(new).mean(axis=(1, 2))
+    assert m.std() > 1e-3 and m.std() > 1e6 * np.log(old).mean(axis=(1, 2)).std()
+    # and it is the right scatter: ln mean(e^g) fluctuates by ~ s.d. of the pixel mean of e^g (a few per cent)
+    assert abs(np.log(new).mean(axis=(1, 2)) + np.log(np.exp(g).mean(axis=(1, 2)))).max() < 1e-10
 
 
 def test_lognormal_variance_matches_analytic_formula():
