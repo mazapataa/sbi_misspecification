@@ -1,0 +1,34 @@
+# M7 Part B held-out copy of configs/m7_dev.yaml (frozen at tag m7-dev). Changed: the experiment name and the profile source only.
+# "heldout" is resolved by scripts/run_m7_partB.py, after the seal check, into the held-out family profile names.
+# M7 Part A (development fields): remedy comparison. Pre-registered in CLAUDE.md sec. 3k (commit a919666) before this run.
+# Nothing here refers to the sealed held-out family.
+experiment: m7dev_ho
+seed: 20261228
+pixel: 0.4
+kmax: 5.0
+batch: 100
+calib_maps: 8
+summaries:
+  ps: {n_bins: 20, min_modes: 8}
+  sigmas_pix: [1, 2, 4, 8, 16]
+base_npe_experiment: wp2npe2        # none: 3-seed ensemble, box ln A [-1,1], n [1,3]
+wide_npe_experiment: m7npe3x        # widen: 3-seed ensemble trained on the 3x box
+prior: {lo: [-1.0, 1.0], hi: [1.0, 3.0]}
+prior_wide: {lo: [-3.0, -1.0], hi: [3.0, 5.0]}
+theta0_box: {lo: [-0.3, 1.7], hi: [0.3, 2.3]}
+theta0_seed: 20261226               # the five M4 theta0
+n_theta0: 5
+fields: [gaussian, lognormal]
+areas: [64, 128]
+summary_names: [ps, l1]
+profiles: [heldout]
+amplitudes: [0.25, 0.5, 1.0, 1.5, 2.0]
+K: [1, 5]
+n_real: 40                          # realizations per (theta0, profile, m) and for matched A1
+n_a1_prior: 100                     # A1: theta ~ uniform on the training box, one realization each
+d2_truths: [[-1.25, 2.0], [1.25, 2.0], [-1.5, 2.0], [1.5, 2.0], [0.0, 0.75], [0.0, 3.25], [0.0, 0.5], [0.0, 3.5]]
+n_d2_real: 100
+S: 1000                             # posterior samples per evaluation
+n_sigma_maps: 100                   # maps for the base-simulator mean summary that defines sigma at each theta_true
+processes: 4
+threads_per_process: 2
