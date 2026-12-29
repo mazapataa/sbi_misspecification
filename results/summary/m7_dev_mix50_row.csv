@@ -1,0 +1,16 @@
+item,value,lo,hi
+c68 error at pi=0,-0.0044,-0.0255,0.0152
+c95 error at pi=0,-0.0051,-0.0157,0.0055
+c68 error at pi=0.25,-0.0039,-0.0239,0.0154
+c95 error at pi=0.25,-0.0041,-0.0138,0.0054
+c68 error at pi=0.5,-0.0034,-0.0231,0.0155
+c95 error at pi=0.5,-0.0032,-0.0124,0.0062
+c68 error at pi=0.75,-0.0028,-0.0232,0.0162
+c95 error at pi=0.75,-0.0023,-0.0119,0.0069
+c68 error at pi=1,-0.0023,-0.0242,0.0179
+c95 error at pi=1,-0.0013,-0.0114,0.0083
+max-over-pi loss none,1.0417,1.0202,1.0669
+max-over-pi loss corr,1.0392,1.0153,1.0638
+max-over-pi loss mix50,0.8796,0.8558,0.9073
+"max-loss(mix50) - min(max-loss(none), max-loss(corr))",-0.1596,-0.1631,-0.15
+max |coverage error| over pi and level,0.0051,,
