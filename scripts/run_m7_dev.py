@@ -81,6 +81,9 @@ def run_one(args):
     lines = []
     base = load_ensemble(cfg["base_npe_experiment"], field, N, summary, cfg["prior"]["lo"], cfg["prior"]["hi"])
     wide = load_ensemble(cfg["wide_npe_experiment"], field, N, summary, cfg["prior_wide"]["lo"], cfg["prior_wide"]["hi"], fallback=base if smoke else None)
+    lo_b, hi_b, lo_w, hi_w = cfg["prior"]["lo"], cfg["prior"]["hi"], cfg["prior_wide"]["lo"], cfg["prior_wide"]["hi"]
+    base_raw = m7.BoxEnsemble(base, lo_b, hi_b, project=False)           # sigma from the flow's raw samples (finite also when the mass is outside the box)
+    base, wide = m7.BoxEnsemble(base, lo_b, hi_b), m7.BoxEnsemble(wide, lo_w, hi_w)
     th0 = np.random.default_rng(cfg["theta0_seed"]).uniform(cfg["theta0_box"]["lo"], cfg["theta0_box"]["hi"], (cfg["n_theta0"], 2))
     spec = simulate.make_spec(N, cfg)
     S, sd0 = cfg["S"], 17
@@ -89,7 +92,7 @@ def run_one(args):
     # sigma: unchanged posterior s.d. at the mean base-simulator log summary at each distinct theta_true
     ut, inv = np.unique(np.round(theta, 9), axis=0, return_inverse=True)
     xm = m7.summaries_at(field, N, cfg, np.repeat(ut, cfg["n_sigma_maps"], axis=0), 4000, summary, spec=spec).reshape(len(ut), cfg["n_sigma_maps"], -1).mean(1)
-    sig = m7.posterior_sd(base, xm, 2000, sd0)[inv.ravel()]
+    sig = m7.posterior_sd(base_raw, xm, 2000, sd0)[inv.ravel()]
     # none and widen on every observation
     e0, f0, mean0 = m7.evaluate(base, x, theta, sig, S, sd0 + 100)
     ew, fw, meanw = m7.evaluate(wide, x, theta, sig, S, sd0 + 200)
@@ -161,7 +164,7 @@ def main():
     a = ap.parse_args()
     cfg = yaml.safe_load(Path(a.config).read_text())
     if a.smoke:
-        cfg = dict(cfg, n_real=2, n_a1_prior=4, n_d2_real=3, S=200, n_sigma_maps=10, amplitudes=[0.5, 2.0], profiles=["S1", "T1"], d2_truths=cfg["d2_truths"][:2])
+        cfg = dict(cfg, n_real=2, n_a1_prior=4, n_d2_real=3, S=200, n_sigma_maps=10, amplitudes=[0.5, 2.0], profiles=["S1", "T1"], d2_truths=cfg["d2_truths"][-2:])
     jobs = [(cfg, f, N, s, a.force, a.smoke) for f in cfg["fields"] for N in cfg["areas"] for s in cfg["summary_names"]]
     if a.only:
         jobs = [j for j in jobs if f"{j[1]}:{j[2]}:{j[3]}" in a.only]

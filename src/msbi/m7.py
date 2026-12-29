@@ -52,6 +52,26 @@ def paired_template(field, N, cfg, theta_ref, tag, summary, profile, amp, K=5, b
     return cum, base
 
 
+class BoxEnsemble:
+    """An ensemble whose samples are the flow's raw samples (no rejection) projected onto the prior box (project=True), or left raw
+    (project=False; used only for the scale sigma). Rejection sampling stalls (acceptance ~ 0) when a truth lies far outside the box,
+    which is exactly the D2 case; the projection is the "edge-pinned" posterior of CLAUDE.md sec. 3k. Where the posterior mass is inside the
+    box (every included A1/D1/O1 group is >= 3 sigma from the edge) the two conventions agree to the leaked mass (< 0.2%). Densities are
+    the member flows' (DirectPosterior: -inf outside the box, so a truth outside the box has credibility 1)."""
+
+    def __init__(self, ens, lo, hi, project=True):
+        self.ens, self.lo, self.hi, self.project = ens, torch.as_tensor(lo, dtype=torch.float32), torch.as_tensor(hi, dtype=torch.float32), project
+
+    def sample_batched(self, shape, x, **kw):
+        with torch.no_grad():
+            s = self.ens.sample_batched(shape, x=x, reject_outside_prior=False, **kw)
+        return torch.maximum(torch.minimum(s, self.hi), self.lo) if self.project else s
+
+    def log_prob_batched(self, th, x, **kw):
+        with torch.no_grad():
+            return self.ens.log_prob_batched(th, x, **kw)
+
+
 def evaluate(ens, x, theta_true, sigma, S, seed, batch=200):
     """Posterior mean error in sigma units and HPD credibility of theta_true for each row of x (log summary).
 

@@ -94,3 +94,18 @@ def test_case_bootstrap_interval_covers_the_mean_and_reproduces():
     assert lo < a < hi and abs(a - v.mean()) < 1e-12
     assert m7.case_bootstrap(v, 1000, 0) == (a, lo, hi)
     assert abs((hi - lo) - 2 * 1.96 / np.sqrt(500)) < 0.03
+
+
+def test_box_ensemble_projects_onto_the_box_and_raw_mode_does_not():
+    class Raw(_Gauss):
+        def sample_batched(self, shape, x, reject_outside_prior=True, **kw):
+            assert reject_outside_prior is False                              # the wrapper never lets sbi's rejection sampler run
+            return x[None, :, :2] + self.s * torch.randn(shape[0], len(x), 2)
+
+    x = torch.full((3, 2), 5.0)
+    proj = m7.BoxEnsemble(Raw(), [-1, -1], [1, 1]).sample_batched((50,), x=x)
+    assert float(proj.max()) == 1.0 and float(proj.min()) >= -1.0 and float(proj.std(0).max()) < 1e-6   # all mass outside: pinned at the edge
+    raw = m7.BoxEnsemble(Raw(), [-1, -1], [1, 1], project=False).sample_batched((2000,), x=x)
+    assert abs(float(raw.mean()) - 5.0) < 0.05 and abs(float(raw.std()) - 0.5) < 0.05
+    inside = m7.BoxEnsemble(Raw(s=0.1), [-5, -5], [5, 5]).sample_batched((50,), x=torch.zeros(2, 2))
+    assert float(inside.abs().max()) < 1.0                                    # mass inside: untouched
