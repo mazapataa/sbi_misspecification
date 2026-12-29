@@ -184,10 +184,12 @@ Status (27 Dec 2026): done; stopped at the end of M5 with the tables in notebook
 
 ### M6: WP3 regime diagnosis, analytic grid (days 13–15)
 
-- [ ] `regimes.py`: the location-model generator; the exact p-values; classifiers C1 (two checks), C2 (two checks plus influence feature) and C3 (gradient boosting on labelled simulations, as an upper reference); routing remedies (prior widening τ→3τ, a contamination-model posterior, no change).
-- [ ] Test: reproduce the pilot confusion matrices (balanced accuracy 0.70 and 0.87 ± 0.02 with seed 7).
-- [ ] `scripts/run_wp3.py`: severity grid ε ∈ {0.01, 0.02, 0.05, 0.1, 0.2} × μ offset {2, 3, 4, 6}τ × y-shift {1, 2, 3, 5}/√n × n ∈ {25, 100, 400}, plus mixtures; 4,000 datasets per cell. About 10–20 s of CPU, so it may run inline.
-- [ ] `notebooks/06_wp3_location_model`: confusion matrices across the grid, a detectability map, routing against always-on remedies.
+- [x] `regimes.py`: the location-model generator; the exact p-values; classifiers C1 (two checks), C2 (two checks plus influence feature) and C3 (gradient boosting on labelled simulations, as an upper reference); routing remedies (prior widening τ→3τ, a contamination-model posterior, no change).
+- [x] Test: reproduce the pilot confusion matrices (balanced accuracy 0.70 and 0.87 ± 0.02 with seed 7).
+- [x] `scripts/run_wp3.py`: severity grid ε ∈ {0.01, 0.02, 0.05, 0.1, 0.2} × μ offset {2, 3, 4, 6}τ × y-shift {1, 2, 3, 5}/√n × n ∈ {25, 100, 400}, plus mixtures; 4,000 datasets per cell. About 10–20 s of CPU, so it may run inline.
+- [x] `notebooks/09_wp3_location_model` (06 is taken by the M4b notebook): confusion matrices across the grid, a detectability map, routing against always-on remedies.
+- **M6 status (28 Dec 2026, branch `m6-wp3`): built and run; stopped at DP3** (evidence in notebook 09, tables `results/summary/m6_*.csv`; rule pre-registered in CLAUDE.md §3h). Pooled C2 balanced accuracy over the 108 detectable scenarios 0.846 [0.832, 0.859]: the accuracy rule does not fire; routing by C2 does not beat always-robust (mean |error| +0.098 [0.065, 0.135], coverage error tie). The branch is the user's decision.
+- **DP3 outcome (28 Dec 2026; CLAUDE.md §3i).** The rule does not fire (C2 0.846 [0.832, 0.859] ≥ 0.8); the user chose Continue to M7. H3 classification clause met pooled but heterogeneous (62% of detectable scenarios ≥ 0.8; per-class intervals are the scenario bootstrap). The influence feature is untestable in the location model (b̂ is a function of s²) and is to be tested in M7 with paired-template b̂. Routing clause falsified for C1/C2 (worse than always-robust by 0.098 [0.065, 0.135]; coverage tie; D1 misroutes +0.130, D2 widening −0.026); C3 beats always-robust at an A1 recall of 0.803.
 - **DP3 (end of week 3).** Ask the user. If C2's balanced accuracy is below 0.8 in the detectable cells, WP3 becomes a characterization note recommending the best always-on remedy.
 
 ---

@@ -1,0 +1,31 @@
+subset,policy,scenarios,mean_abs_err,cov_err,bias_abs,mean_abs_err_lo,mean_abs_err_hi,cov_err_lo,cov_err_hi
+detectable,always_none,108,2.00259,0.15976,1.36232,,,,
+detectable,always_robust,108,0.85408,0.02232,0.1475,,,,
+detectable,always_widen,108,1.99247,0.14973,1.37345,,,,
+detectable,oracle,108,0.81941,0.01034,0.05255,,,,
+detectable,route_C1,108,0.9516,0.0243,0.19006,,,,
+detectable,route_C2,108,0.95155,0.02434,0.18962,,,,
+detectable,route_C3,108,0.82331,0.01152,0.052,,,,
+detectable,route_C1 minus best always-on (always_robust),108,0.09752,,,0.06477,0.13471,,
+detectable,route_C2 minus best always-on (always_robust),108,0.09747,,,0.06473,0.13466,,
+detectable,route_C3 minus best always-on (always_robust),108,-0.03077,,,-0.03567,-0.02612,,
+detectable,oracle minus best always-on (always_robust),108,-0.03467,,,-0.03987,-0.02997,,
+detectable,route_C1 minus best always-on (always_robust),108,,0.00198,,,,-0.00074,0.00445
+detectable,route_C2 minus best always-on (always_robust),108,,0.00202,,,,-0.00071,0.00448
+detectable,route_C3 minus best always-on (always_robust),108,,-0.0108,,,,-0.01335,-0.00845
+detectable,oracle minus best always-on (always_robust),108,,-0.01199,,,,-0.01456,-0.00963
+all,always_none,240,1.77447,0.13408,1.11141,,,,
+all,always_robust,240,0.84867,0.02087,0.13462,,,,
+all,always_widen,240,1.76449,0.12396,1.12069,,,,
+all,oracle,240,0.8162,0.00921,0.04624,,,,
+all,route_C1,240,0.92603,0.02197,0.15951,,,,
+all,route_C2,240,0.92598,0.022,0.1591,,,,
+all,route_C3,240,0.82148,0.01064,0.04594,,,,
+all,route_C1 minus best always-on (always_robust),240,0.07736,,,0.05716,0.09756,,
+all,route_C2 minus best always-on (always_robust),240,0.07731,,,0.05712,0.09751,,
+all,route_C3 minus best always-on (always_robust),240,-0.02718,,,-0.03085,-0.0237,,
+all,oracle minus best always-on (always_robust),240,-0.03246,,,-0.03619,-0.02903,,
+all,route_C1 minus best always-on (always_robust),240,,0.0011,,,,-0.00096,0.00308
+all,route_C2 minus best always-on (always_robust),240,,0.00114,,,,-0.00092,0.00311
+all,route_C3 minus best always-on (always_robust),240,,-0.01023,,,,-0.01204,-0.00846
+all,oracle minus best always-on (always_robust),240,,-0.01166,,,,-0.01346,-0.00991
