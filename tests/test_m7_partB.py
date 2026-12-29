@@ -143,6 +143,8 @@ def test_verdicts_reproduce_the_dev_verdicts_from_the_dev_csvs():
 
 
 @pytest.mark.skipif(not (ROOT / "results" / "m7dev").exists() or not (ROOT / "results" / "wp2inf").exists(), reason="dev runs not present")
+# 6 l1 rows of the H2 flag table have n_fail = 0 (CLAUDE.md 3f: l1 has none); hit rate undefined by design; the flag verdict reads paired rows only.
+@pytest.mark.filterwarnings("ignore:All-NaN slice encountered:RuntimeWarning")
 def test_the_heldout_computation_reproduces_the_dev_csvs_from_the_raw_dev_runs():
     raw = {**V.h1_tables("wp1", "wp1c", V.DEV_PROFILES_H1), **V.h2_tables("wp2inf"), **V.cnn_tables("m5fix_cnninf"), **V.remedy_tables("m7dev")}
     a, b = V.verdict_table(V.dev_tables()), V.verdict_table(raw)
@@ -158,6 +160,7 @@ NEED = [ROOT / "results" / d for d in ("wp2npe2", "m7npe3x", "wp2cnn_norm", "m7d
 # Smoke sizes (a handful of maps per cell) leave some bootstrap tables empty, so numpy warns "Mean of empty slice" while the
 # stand-in verdicts are computed. Only that warning is silenced, and only here; the full-scale run records every warning in meta.json.
 @pytest.mark.filterwarnings("ignore:Mean of empty slice:RuntimeWarning")
+@pytest.mark.filterwarnings("ignore:All-NaN slice encountered:RuntimeWarning")   # smoke sizes: flag subsets with no failures
 def test_end_to_end_on_the_standin(tmp_path):
     root = _standin_root(tmp_path)
     suffix = "_standin_pytest"
@@ -172,6 +175,7 @@ def test_end_to_end_on_the_standin(tmp_path):
         assert meta["seal"][P.PIX_REL] == hashlib.sha256((root / P.PIX_REL).read_bytes()).hexdigest()
         assert meta["sentinel"] and all(v["ok"] and v["values_checked_in_worker"] > 0 for v in meta["sentinel"].values()), meta["sentinel"]
         assert isinstance(meta["warnings"], list) and meta["amplitude_free_profiles"] == P.PIXEL_PROFILES
+        assert "by_cell_profile" in meta["sampling_failures"]
         for e in exps[:-1]:
             assert list((ROOT / "results" / e).glob("*/meta.json")), e
         held, missing = V.heldout_tables(suffix)
@@ -419,3 +423,110 @@ def test_artifact_positions_follow_the_map_row_and_tag_through_the_hook(tmp_path
     finally:
         HX.sparse_artifacts = orig
     assert sorted(i for s_ in seen for i in s_) == [HX.map_index(5, r) for r in range(6)]
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# sampling failures (user decision 29 Dec: isolate, count, secondary table)
+# ---------------------------------------------------------------------------------------------------------------------------------
+NPE_DIR = ROOT / "results" / "wp2npe2"
+
+
+def _wp2_ens():
+    from msbi import io, npe
+    cfg = yaml.safe_load((ROOT / "configs" / "wp2_influence.yaml").read_text())
+    prior = npe.box_prior(cfg["prior"]["lo"], cfg["prior"]["hi"])
+    mem = sorted((io.load_run(d).config["seed"], d) for d in io.list_runs(ROOT / "results", "wp2npe2")
+                 if (lambda c: (c["field"], c["N"], c["summary"]) == ("gaussian", 64, "ps"))(io.load_run(d).config))
+    return cfg, npe.EnsemblePosterior([npe.load_posterior(d, prior) for _, d in mem])
+
+
+class _FailOn:
+    """Ensemble whose rejection sampling raises sbi's LowAcceptanceError while wp2.run_cell_m4 is in the case of profile `prof`."""
+
+    def __init__(self, ens, prof):
+        self.ens, self.prof, self.raised = ens, prof, 0
+
+    def sample_batched(self, shape, x, **kw):
+        if kw.get("reject_outside_prior", True):
+            f = sys._getframe(1)
+            while f is not None and f.f_code.co_name != "run_cell_m4":
+                f = f.f_back
+            if f is not None and f.f_locals.get("p") == self.prof and "xa" in f.f_locals:
+                from sbi.samplers.rejection.rejection import LowAcceptanceError
+                self.raised += 1
+                raise LowAcceptanceError("injected: no sample accepted")
+        return self.ens.sample_batched(shape, x=x, **kw)
+
+    def log_prob_batched(self, *a, **k):
+        return self.ens.log_prob_batched(*a, **k)
+
+
+@pytest.mark.skipif(not NPE_DIR.exists(), reason="frozen NPEs not present")
+def test_an_injected_sampling_failure_in_one_profile_leaves_O1_and_the_other_profiles_bitwise_unchanged(tmp_path, hooked):
+    from msbi import wp2
+    cfg, ens = _wp2_ens()
+    th0 = np.array([[0.1, 2.05]])
+    kw = dict(ks=(1, 5, 25), S_truth=50, S_direct=50, n_fwd=32, n_fid=75, n_alt=50, n_sets=2, set_size=25, n_truth=25, n_a1=25, log=lambda *_: None)
+    prof = ["S1", "S2", "O1"]
+
+    def run(e):
+        return wp2.run_cell_m4("gaussian", 64, "ps", th0, e, cfg, prof, [1.0], **kw)[0]
+    a = run(ens)                                                                   # frozen code, no hook
+    pix, ks, _ = P.load_family(_standin_root(tmp_path), "pixel")
+    P.install(pix, ks)
+    P._STATE["failures"] = []
+    c = run(ens)                                                                   # hook, no failure: identical
+    assert c.equals(a) and P._STATE["failures"] == []
+    fe = _FailOn(ens, "S1")
+    b = run(fe)                                                                    # hook, injected failure in S1
+    assert fe.raised == 3
+    rec = P._STATE["failures"]
+    assert sorted(r["call"] for r in rec) == ["direct_paired", "direct_unpaired", "truth"]
+    assert {(r["profile"], r["amp"], r["theta0_idx"], r["reason"]) for r in rec} == {("S1", 1.0, 0, "posterior outside prior box")}
+    for p_ in ("S2", "O1"):
+        assert b[b.profile == p_].reset_index(drop=True).equals(a[a.profile == p_].reset_index(drop=True)), p_
+    assert len(b[b.profile == "S1"]) == len(a[a.profile == "S1"]) and np.isfinite(b[b.profile == "S1"][V.RAW_M4_COLS].to_numpy(float)).all()
+    prim, fail = V.split_failed(b, V.failed_case_set(rec))
+    assert set(prim.profile) == {"S2", "O1"} and set(fail.profile) == {"S1"}
+    sec = V.secondary_failed_table(fail.assign(btrue_norm=np.linalg.norm(fail[["btrue_lnA", "btrue_n"]].to_numpy(), axis=1),
+                                                                                        rel_err=0.0))
+    assert len(sec) == 1 and sec.label.iloc[0].startswith("EXPLORATORY") and sec.failed_cases.iloc[0] == 1
+
+
+def test_a_base_input_failure_is_not_isolated(hooked):
+    """A failure outside a profile case (e.g. the base simulator's runs) is raised as before."""
+    from sbi.samplers.rejection.rejection import LowAcceptanceError
+
+    def boom(ens, S, seed, batch=1000):
+        def f(x):
+            raise LowAcceptanceError("injected")
+        return f
+    g = P.isolate_sampling_failures(boom, None, 10, 0)
+    with pytest.raises(LowAcceptanceError):
+        g(np.zeros((3, 4)))
+
+
+@pytest.mark.skipif(not (ROOT / "results" / "wp2inf").exists(), reason="dev runs not present")
+@pytest.mark.filterwarnings("ignore:All-NaN slice encountered:RuntimeWarning")    # the same l1 flag rows as the dev reproduction test
+def test_failed_cases_leave_the_primary_tables_and_are_counted_beside_the_h2_rows():
+    from msbi import wp2
+    tp, _ = wp2.load_m4(ROOT / "results", experiment="wp2inf", design="paired")
+    cases = tp[(tp.field == "gaussian") & (tp.N == 64) & (tp.summary == "ps") & (tp.profile == "S1")].drop_duplicates(V.FAIL_KEY)
+    rec = [dict(zip(V.FAIL_KEY, r)) for r in cases[V.FAIL_KEY].itertuples(index=False)]
+    t = V.h2_tables("wp2inf", failed=V.failed_case_set(rec))
+    assert t["h2_fail_n"] == len(cases) == 25 and t["h2_case_n"] == len(tp.drop_duplicates(V.FAIL_KEY))
+    assert len(t["h2_failed_secondary"]) == 1 and t["h2_fail_by_profile"].failed_cases.tolist() == [25]
+    vt = V.verdict_table({**V.dev_tables(), **{k: v for k, v in t.items()}}).set_index("check")
+    for c in V.H2_NPE_ROWS:
+        assert vt.sampling_failures[c] == f"25 of {t['h2_case_n']} cases" and not vt.verdict[c].startswith("UNDEFINED (all")
+    assert vt.sampling_failures.isna()["v_h2_acc_cnn"] and vt.sampling_failures.isna()["v_resid"]
+
+
+def test_a_row_is_undefined_only_if_all_its_cases_fail():
+    t = V.dev_tables()
+    vt = V.verdict_table({**t, "h2_case_n": 40, "h2_fail_n": 39}).set_index("check")
+    assert list(vt.verdict) == DEV_VERDICTS
+    vt = V.verdict_table({**t, "h2_case_n": 40, "h2_fail_n": 40}).set_index("check")
+    for c in V.H2_NPE_ROWS:
+        assert vt.verdict[c] == "UNDEFINED (all 40 cases: posterior outside prior box)"
+    assert vt.verdict["v_h2_acc_cnn"] == "map (b) PASS" and vt.verdict["v_resid"] == "PASS"

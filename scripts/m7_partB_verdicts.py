@@ -191,16 +191,60 @@ def h1_tables(exp_phys, exp_ctrl, profiles, root=ROOT / "results", amplitude_fre
         evidence.BARYON_LIKE = old
 
 
-def h2_tables(exp, root=ROOT / "results", amplitude_free=()):
+FAIL_KEY = ["field", "N", "summary", "theta0_idx", "profile", "amp"]
+
+
+def failed_case_set(records):
+    """{(field, N, summary, theta0_idx, profile, amp)} of the cases recorded as "posterior outside prior box" by the Part B driver."""
+    return {(r["field"], int(r["N"]), r["summary"], int(r["theta0_idx"]), r["profile"], float(r["amp"])) for r in records}
+
+
+def split_failed(t, failed):
+    """(primary rows, failed rows): every row of a recorded case leaves the primary table."""
+    if not failed or not len(t):
+        return t, t.iloc[:0]
+    m = np.array([(f, int(n), s_, int(i), p, float(a)) in failed for f, n, s_, i, p, a in t[FAIL_KEY].itertuples(index=False)])
+    return t[~m].reset_index(drop=True), t[m].reset_index(drop=True)
+
+
+def secondary_failed_table(tf_):
+    """EXPLORATORY, never used in a verdict: the failed cases, computed with box projection where rejection accepted nothing."""
+    if not len(tf_):
+        return pd.DataFrame()
+    rows = []
+    for (f, N, s_, p), g in tf_.groupby(["field", "N", "summary", "profile"]):
+        c = g.drop_duplicates(["theta0_idx", "amp"])
+        row = dict(label="EXPLORATORY (box projection; not in any verdict)", field=f, N=N, summary=s_, profile=p, failed_cases=len(c),
+                   included_4sigma=int(c.included.sum()), included_3sigma=int(c.included_3sigma.sum()), median_btrue_norm=float(c.btrue_norm.median()),
+                   max_btrue_norm=float(c.btrue_norm.max()))
+        for meth in ("direct", "infl_b", "fisher", "infl_a"):
+            for K in (1, 5, 25):
+                row[f"{meth}_K{K}_median_rel_err"] = float(g[(g.method == meth) & (g.K == K)].rel_err.median())
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def h2_tables(exp, root=ROOT / "results", amplitude_free=(), failed=()):
     from msbi import wp2
     tp, _ = wp2.load_m4(root, experiment=exp, design="paired")
     tu, _ = wp2.load_m4(root, experiment=exp, design="unpaired")
     tp, tu = dedupe_amplitude_free(tp, amplitude_free), dedupe_amplitude_free(tu, amplitude_free)
+    failed = set(failed)
+    n_cases = len(tp.drop_duplicates(FAIL_KEY))
+    tp, tp_f = split_failed(tp, failed)
+    tu, _ = split_failed(tu, failed)
+    n_fail = len(tp_f.drop_duplicates(FAIL_KEY))
+    info = dict(h2_case_n=n_cases, h2_fail_n=n_fail, h2_failed_secondary=secondary_failed_table(tp_f),
+                h2_fail_by_profile=tp_f.drop_duplicates(FAIL_KEY).groupby(["field", "N", "summary", "profile"]).size().rename("failed_cases").reset_index()
+                if n_fail else pd.DataFrame())
+    if not len(tp):                                        # every case failed: the H2 NPE rows are UNDEFINED (verdict_table)
+        return info
+    raw = int((~np.isfinite(pd.concat([tp, tu])[RAW_M4_COLS].to_numpy(dtype=float))).sum()) if failed else raw_nonfinite_table(exp, RAW_M4_COLS, root)
     me = wp2.median_error_table(tp, B=500)
     mu = wp2.median_error_table(tu, B=500)
     diff = pd.DataFrame([wp2.paired_difference(tp, a, b, K) for K in (1, 5, 25) for a in ("infl_a", "infl_b") for b in ("direct", "fisher")])
     flag = pd.concat([wp2.flag_v2_table(tp, K=K, design="paired", B=500) for K in (1, 5, 25)])
-    return dict(h2_median=me, h2_unpaired=mu, h2_diff=diff, h2_flag=flag, raw_nf_h2=raw_nonfinite_table(exp, RAW_M4_COLS, root))
+    return dict(h2_median=me, h2_unpaired=mu, h2_diff=diff, h2_flag=flag, raw_nf_h2=raw, **info)
 
 
 def cnn_tables(exp, names=("mps_seed0", "mps_seed1", "mps_seed2"), root=ROOT / "results", amplitude_free=()):
@@ -498,6 +542,9 @@ ROW_INPUTS = {"v_h1_detect": ["raw_nf_wp1"], "v_h1_tenfold": ["raw_nf_wp1"], "v_
               "v_h2_flag_cnn": ["raw_nf_cnn"], "v_resid": ["raw_nf_m7"], "v_pstar": ["raw_nf_m7"], "v_widen": ["raw_nf_m7"], "v_mix": ["raw_nf_mix"]}
 
 
+H2_NPE_ROWS = ("v_h2_acc", "v_h2_comp", "v_h2_unpaired", "v_h2_flag")      # the CNN posterior has no rejection step, so it cannot fail
+
+
 def verdict_table(tables):
     """One verdict per row. A row whose raw inputs (per map / case / observation) hold non-finite values is UNDEFINED whatever its statistic."""
     out = []
@@ -510,9 +557,15 @@ def verdict_table(tables):
             s, v = f"{type(e).__name__}: {e}", "ERROR"
         raw = {k: tables[k] for k in ROW_INPUTS[fn.__name__] if k in tables}
         k_raw = sum(int(x) for x in raw.values())
+        fails = None
+        if fn.__name__ in H2_NPE_ROWS and "h2_case_n" in tables:
+            nc, nf = int(tables["h2_case_n"]), int(tables["h2_fail_n"])
+            fails = f"{nf} of {nc} cases"
+            if nc > 0 and nf == nc:
+                s, v = f"all {nc} cases failed", f"UNDEFINED (all {nc} cases: posterior outside prior box)"
         if k_raw > 0:
             v = f"UNDEFINED ({k_raw} non-finite inputs)"
-        out.append(dict(row=label, check=fn.__name__, statistic=s, verdict=v, raw_nonfinite=k_raw if raw else None))
+        out.append(dict(row=label, check=fn.__name__, statistic=s, verdict=v, raw_nonfinite=k_raw if raw else None, sampling_failures=fails))
     return pd.DataFrame(out)
 
 
@@ -523,7 +576,7 @@ def heldout_tables(suffix="", root=ROOT / "results"):
     prof, af = meta["profiles"], meta.get("amplitude_free_profiles", [])
     t, nf = {}, {}
     for name, fn in (("h1", lambda: h1_tables("wp1_ho" + suffix, "wp1c_ho" + suffix, prof, root, af)),
-                     ("h2", lambda: h2_tables("wp2inf_ho" + suffix, root, af)), ("cnn", lambda: cnn_tables(P.CNN_EXPERIMENT + suffix, root=root, amplitude_free=af)),
+                     ("h2", lambda: h2_tables("wp2inf_ho" + suffix, root, af, failed_case_set(meta.get("sampling_failures", {}).get("records", [])))), ("cnn", lambda: cnn_tables(P.CNN_EXPERIMENT + suffix, root=root, amplitude_free=af)),
                      ("remedy", lambda: remedy_tables("m7dev_ho" + suffix, root))):
         try:
             t.update(fn())
@@ -562,9 +615,11 @@ def main(argv=None):
     ho = verdict_table(held)
     both = dev[["row", "check", "verdict", "statistic"]].rename(columns={"verdict": "dev_verdict", "statistic": "dev_value"})
     both["heldout_verdict"], both["heldout_value"] = ho.verdict.to_numpy(), ho.statistic.to_numpy()
+    both["heldout_sampling_failures"] = ho.sampling_failures.to_numpy()
     print("\nVERDICTS: dev | held-out")
     for _, r in both.iterrows():
-        print(f"  {r.row:42s} dev: {r.dev_verdict:32s} held-out: {r.heldout_verdict}\n      dev value:      {r.dev_value}\n      held-out value: {r.heldout_value}")
+        fl = f"   [sampling failures: {r.heldout_sampling_failures}]" if r.heldout_sampling_failures else ""
+        print(f"  {r.row:42s} dev: {r.dev_verdict:32s} held-out: {r.heldout_verdict}{fl}\n      dev value:      {r.dev_value}\n      held-out value: {r.heldout_value}")
     print("\nnon-finite values in the held-out tables:", nonfinite_report(held))
     print("raw non-finite inputs of the held-out runs:", {k: v for k, v in held.items() if k.startswith("raw_nf")})
     meta = heldout_meta(a.suffix)
@@ -572,6 +627,17 @@ def main(argv=None):
     print(f"warnings captured during Part B ({sum(w['count'] for w in meta.get('warnings', []))} in all):")
     for w in meta.get("warnings", []):
         print(f"  {w['count']:6d}  {w['category']}: {w['message'][:150]}  [{w['location']}]")
+    sf = meta.get("sampling_failures", {})
+    print("\nsampling failures (posterior outside prior box) per field x N x summary x profile:", json.dumps(sf.get("by_cell_profile", [])))
+    if "h2_fail_by_profile" in held and len(held["h2_fail_by_profile"]):
+        print(held["h2_fail_by_profile"].to_string(index=False))
+    sec = held.get("h2_failed_secondary")
+    print("\nSECONDARY TABLE, EXPLORATORY (failed cases resampled by box projection; never fed into a verdict):")
+    print(sec.to_string(index=False) if sec is not None and len(sec) else "  no failed cases")
+    if sec is not None and len(sec):
+        out = ROOT / "results" / ("m7partB" + a.suffix) / "secondary_failed_cases.csv"
+        sec.to_csv(out, index=False)
+    both.to_csv(ROOT / "results" / ("m7partB" + a.suffix) / "verdicts_dev_heldout.csv", index=False)
     if missing:
         print("steps without results:", missing)
     return both

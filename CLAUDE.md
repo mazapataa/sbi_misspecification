@@ -173,6 +173,7 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Influence feature untestable in M6** (§3i, 28 Dec 2026): b̂ is a deterministic function of s² in the location model; the test moves to M7 with paired-template b̂.
 - **Influence feature not tested on fields** (29 Dec 2026): redundant by construction (M6: ρ = 1 for s² > 1; flag = threshold on s²; C1 = C2 on 99.2–99.4%). DP3's 'test in M7' is superseded by the no-routing decision (28 Dec).
 - **Part B analysis fixes before opening (29 Dec):** raw non-finite propagation, NaN means UNDEFINED, dedupe of amplitude-free copies, hook sentinel.
+- **Part B decisions after opening the sealed files and before any held-out run (29 Dec):** (I-1) `map_index` of the sparse-artifact positions = tag·2³² + row (tag = the simulation's seed-set tag, row = the map's global row in it), so positions are independent across maps and seed sets; (I-2) the pixel families act on the final map the summary sees (for lognormal fields, after exponentiation and mean-normalisation; the CNN gets the transformed map); H-floor implemented as written, Δ ln P = ln(1 + c k²) relative to P_θ0 (an additive floor only at θ0); sampling failures (sbi rejection sampling accepts nothing: posterior outside the prior box) are isolated per (profile, case), counted per field × N × summary × profile and shown beside each H2 row; a row is UNDEFINED only if all its cases fail; failed cases are recomputed by box projection (as in M7 Part A) for a secondary, exploratory table that never enters a verdict. The pixel and k-space forms live in `scripts/heldout_pixel.py` and `scripts/heldout_kspace.py` (src/ frozen at m7-dev).
 
 ## 3k. M7 Part A design (decision of 28 Dec 2026: remedy comparison, no routing) and its pre-registration (28 Dec 2026, before the Part A run)
 
@@ -244,6 +245,8 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Cause under check (A1 prior-draw HPD68 over-coverage; `m7_dev_a1_coverage_by_seed.csv`).** All three seeds and the 3-seed ensemble over-cover on the 800 A1 prior draws (HPD68 0.710–0.730 against 0.665–0.671 on the 1,600 matched A1 and 0.684–0.692 for the same NPEs on their 1,000 held-in M3 simulations; HPD95 0.941–0.945, nominal); strongest in the N = 128 cells (Gaussian 0.74–0.79, lognormal ℓ1 0.72–0.76). Not resolved (s.e. 0.047 per cell, 0.016 on 800); the wording stays "cause under check".
 
 **Part B: sealed files opened 2026-12-29T17:08:22Z, HEAD 2200aa636abf17ef2828e1b50b081e739c43d47c.** (Seal check first: configs/heldout.yaml 658f1e99a8a76e9dbf5598f2732dbd722fb416abd6efee5dcf24b4d37328db1f, configs/heldout_pixel.yaml 79def62f3322f4765c8e1fa6a1ea7e299673d24a93548bbc51aa3f0ef6cefe59, both match configs/heldout.sha256.)
+
+**Part B, qualitative expectations (SPECULATIVE; no thresholds; written after opening and before any held-out run, 29 Dec 2026).** pixel_window: large and detectable, with leakage (posterior outside the prior box) likely on PS. sparse_artifacts: PS sees mostly a white floor (partly absorbed), while ℓ1 and the CNN detect it. H-osc: mostly orthogonal to the model, small bias. H-lowk: visible only at large N (kb = 0.3 against 2k_f). H-floor: a high-k excess, partly absorbed into n.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 

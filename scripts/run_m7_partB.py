@@ -55,7 +55,7 @@ import heldout_pixel as HX  # noqa: E402
 
 SEAL_REL, KS_REL, PIX_REL = "configs/heldout.sha256", "configs/heldout.yaml", "configs/heldout_pixel.yaml"
 PIXEL_PROFILES, KSPACE_PROFILES = list(HX.NAMES), list(HK.NAMES)
-ENV_ROOT, ENV_FAM, ENV_WARN = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES", "MSBI_PARTB_WARNLOG"
+ENV_ROOT, ENV_FAM, ENV_WARN, ENV_FAIL = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES", "MSBI_PARTB_WARNLOG", "MSBI_PARTB_FAILLOG"
 AMPLITUDE_FREE = list(PIXEL_PROFILES)                                   # profiles without an amplitude: m copies must be identical (WP1/WP2/CNN)
 CONFIGS = {  # step -> [(Part A config, held-out config)]
     "h1": [("wp1_lognormal", "wp1_heldout"), ("wp1_controlled", "wp1c_heldout"), ("wp1_physical_q", "wp1pq_heldout")],
@@ -76,7 +76,7 @@ SMOKE = {
 }
 SMOKE["mix"] = SMOKE["m7"]
 
-_STATE = {"pix": None, "ks": None, "pix_names": [], "ks_names": [], "installed": False}
+_STATE = {"pix": None, "ks": None, "pix_names": [], "ks_names": [], "installed": False, "failures": []}
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -138,6 +138,8 @@ def install(pix_spec, ks_spec=None):
     if _STATE["installed"]:
         return
     orig_profile, orig_summarize, orig_fn = simulate._profile, summaries.summarize, simulate.CnnSpec.fn
+    from msbi import wp2
+    orig_pmf = wp2.posterior_mean_fn
 
     def _profile(name, N, pixel, kmax, m, kmin=None):
         if name in _STATE["pix_names"]:
@@ -159,8 +161,73 @@ def install(pix_spec, ks_spec=None):
             maps = HX.apply(_STATE["pix"], prof, maps, tag, row0).astype(np.asarray(maps).dtype)
         return orig_fn(self, maps)
 
-    simulate._profile, summaries.summarize, simulate.CnnSpec.fn = _profile, _summarize, _fn
+    def _posterior_mean_fn(ens, S, seed, batch=1000):
+        return isolate_sampling_failures(orig_pmf, ens, S, seed, batch)
+
+    simulate._profile, summaries.summarize, simulate.CnnSpec.fn, wp2.posterior_mean_fn = _profile, _summarize, _fn, _posterior_mean_fn
     _STATE["installed"] = True
+
+
+# ------------------------------------------------------------------------------------------------------------------------------
+# sampling failures (user decision 29 Dec: isolate, count, secondary table). In wp2.run_cell_m4 the posterior means of one profile
+# case (its truth runs, paired direct runs and unpaired direct runs) are computed by functions from wp2.posterior_mean_fn, which seed
+# torch on every call, so one call cannot change another. If rejection sampling accepts no sample for such a call (sbi
+# LowAcceptanceError: the posterior lies outside the prior box), the case is recorded as "posterior outside prior box" and that call
+# is recomputed with the flow's raw samples projected onto the box (m7.BoxEnsemble, as in M7 Part A). The verdict script drops
+# every recorded case from the primary tables (counting it) and shows it only in a secondary, exploratory table. A failure on the
+# base-simulator inputs of a cell is not a profile case and is raised as before.
+# ------------------------------------------------------------------------------------------------------------------------------
+def _wp2_case(x):
+    """(case dict, call) if x is a profile case's input in the calling wp2.run_cell_m4 frame, else None."""
+    f = sys._getframe(2)
+    if f is None or f.f_code.co_name != "run_cell_m4":
+        return None
+    loc = f.f_locals
+    xa, xu = loc.get("xa"), loc.get("xu")
+    x = np.asarray(x)
+    if xu is not None and np.shares_memory(x, xu):
+        call = "direct_unpaired"
+    elif xa is not None and np.shares_memory(x, xa):
+        call = "truth" if x.__array_interface__["data"][0] == xa.__array_interface__["data"][0] else "direct_paired"
+    else:
+        return None
+    case = dict(field=loc["field"], N=int(loc["N"]), summary=loc["summary"], theta0_idx=int(loc["t"]), profile=loc["p"], amp=float(loc["m"]))
+    return case, call, (np.asarray(loc["lo"]), np.asarray(loc["hi"]))
+
+
+def isolate_sampling_failures(orig_pmf, ens, S, seed, batch=1000):
+    f = orig_pmf(ens, S, seed, batch)
+
+    def g(x):
+        try:
+            return f(x)
+        except Exception as e:                                     # noqa: BLE001
+            if type(e).__name__ != "LowAcceptanceError":
+                raise
+            found = _wp2_case(x)
+            if found is None:
+                raise
+            case, call, (lo, hi) = found
+            from msbi import m7
+            rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=str(e).splitlines()[0][:200])
+            _STATE["failures"].append(rec)
+            if os.environ.get(ENV_FAIL):
+                with open(os.environ[ENV_FAIL], "a") as fh:
+                    fh.write(json.dumps(rec) + "\n")
+            return orig_pmf(m7.BoxEnsemble(ens, lo, hi), S, seed, batch)(x)
+    return g
+
+
+def aggregate_failures(logfile):
+    p = Path(logfile)
+    recs = [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+    by = {}
+    for r in recs:
+        k = f"{r['field']}|{r['N']}|{r['summary']}|{r['profile']}"
+        d = by.setdefault(k, dict(field=r["field"], N=r["N"], summary=r["summary"], profile=r["profile"], cases=set(), calls=0))
+        d["cases"].add((r["theta0_idx"], r["amp"]))
+        d["calls"] += 1
+    return dict(records=recs, by_cell_profile=[dict(v, cases=len(v["cases"])) for v in by.values()])
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -360,13 +427,15 @@ def main(argv=None):
     rid = f"partB-{hashlib.sha256(json.dumps([head, a.scale, a.suffix, a.families, names], sort_keys=True).encode()).hexdigest()[:8]}"
     d = ROOT / "results" / ("m7partB" + a.suffix) / rid
     (d / "configs").mkdir(parents=True, exist_ok=True)
-    wlog = d / "warnings.jsonl"
+    wlog, flog = d / "warnings.jsonl", d / "sampling_failures.jsonl"
     wlog.unlink(missing_ok=True)
-    os.environ[ENV_WARN] = str(wlog)
+    flog.unlink(missing_ok=True)
+    os.environ[ENV_WARN], os.environ[ENV_FAIL] = str(wlog), str(flog)
     capture_warnings(wlog)
 
     def save():
         meta["warnings"] = aggregate_warnings(wlog)
+        meta["sampling_failures"] = aggregate_failures(flog)
         (d / "meta.json").write_text(json.dumps(meta, indent=2))
     for step in a.steps:
         ts = time.time()
