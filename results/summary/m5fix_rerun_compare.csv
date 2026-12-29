@@ -1,0 +1,44 @@
+table,key,old,new
+m4b_median_error_band_all_cells,paired K=1 direct,0.0347,0.0322
+m4b_median_error_band_all_cells,paired K=1 fisher,0.0355,0.0343
+m4b_median_error_band_all_cells,paired K=1 infl_b,0.0313,0.0321
+m4b_median_error_band_all_cells,paired K=1 infl_a,0.2079,0.1377
+m4b_median_error_band_all_cells,paired K=5 direct,0.0136,0.0129
+m4b_median_error_band_all_cells,paired K=5 fisher,0.025,0.0208
+m4b_median_error_band_all_cells,paired K=5 infl_b,0.0132,0.0154
+m4b_median_error_band_all_cells,paired K=5 infl_a,0.1974,0.1424
+m4b_median_error_band_all_cells,paired K=25 direct,0.0079,0.0071
+m4b_median_error_band_all_cells,paired K=25 fisher,0.0229,0.0185
+m4b_median_error_band_all_cells,paired K=25 infl_b,0.0107,0.0113
+m4b_median_error_band_all_cells,paired K=25 infl_a,0.1893,0.1406
+m4b_median_error_band_all_cells,unpaired K=1 direct,2.6828,2.6909
+m4b_median_error_band_all_cells,unpaired K=1 fisher,2.5251,2.5985
+m4b_median_error_band_all_cells,unpaired K=1 infl_b,2.6904,2.6884
+m4b_median_error_band_all_cells,unpaired K=1 infl_a,2.7638,2.57
+m4b_median_error_band_all_cells,unpaired K=5 direct,0.975,0.9207
+m4b_median_error_band_all_cells,unpaired K=5 fisher,0.9341,0.8858
+m4b_median_error_band_all_cells,unpaired K=5 infl_b,1.0231,0.9711
+m4b_median_error_band_all_cells,unpaired K=5 infl_a,1.0885,0.9706
+m4b_median_error_band_all_cells,unpaired K=25 direct,0.5982,0.5316
+m4b_median_error_band_all_cells,unpaired K=25 fisher,0.5925,0.5641
+m4b_median_error_band_all_cells,unpaired K=25 infl_b,0.6165,0.5561
+m4b_median_error_band_all_cells,unpaired K=25 infl_a,0.5914,0.5642
+nongaussian_bias_rel_diff,l1 sigma_G2=0.0,0.07744,0.07744
+nongaussian_bias_rel_diff,l1 sigma_G2=0.1,0.04964,0.05906
+nongaussian_bias_rel_diff,l1 sigma_G2=0.3,0.39205,0.09213
+nongaussian_bias_rel_diff,l1 sigma_G2=0.6,0.60045,0.11538
+nongaussian_bias_rel_diff,l1 sigma_G2=1.0,1.35678,0.13391
+nongaussian_bias_rel_diff,ps sigma_G2=0.0,0.15755,0.15755
+nongaussian_bias_rel_diff,ps sigma_G2=0.1,0.10214,0.11705
+nongaussian_bias_rel_diff,ps sigma_G2=0.3,0.20371,0.10494
+nongaussian_bias_rel_diff,ps sigma_G2=0.6,0.54057,0.2254
+nongaussian_bias_rel_diff,ps sigma_G2=1.0,1.03547,0.18571
+wp1_hos_over_ps,H1 ratio (all) gaussian max ratio,,
+wp1_hos_over_ps,H1 ratio (all) gaussian max upper,,
+wp1_hos_over_ps,H1 ratio (all) lognormal max ratio,3.28515,3.57332
+wp1_hos_over_ps,H1 ratio (all) lognormal max upper,3.96173,5.19685
+wp1_dp1_evidence,max gamma2 gaussian,0.9963,0.9963
+wp1_dp1_evidence,max gamma2 upper gaussian,1.12275,1.12275
+wp1_dp1_evidence,max gamma2 lognormal,3.43136,3.34532
+wp1_dp1_evidence,max gamma2 upper lognormal,4.59358,4.39008
+wp1_dp1_mc,max hi_over_req130_mc lognormal,0.0281,0.0176

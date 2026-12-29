@@ -1,0 +1,6 @@
+set,cases,included3,included4,b_p10,b_p50,b_p90,band_cases,first_order_fail_cases
+primary: 3 MPS seeds pooled,525,525,525,0.092,0.404,2.382,332,0
+cross-check: CPU seed 0,175,175,175,0.096,0.407,2.401,110,0
+seed mps_seed0,175,175,175,0.09,0.397,2.325,110,0
+seed mps_seed1,175,175,175,0.095,0.412,2.449,111,0
+seed mps_seed2,175,175,175,0.094,0.408,2.37,111,0

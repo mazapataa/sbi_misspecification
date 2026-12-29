@@ -67,3 +67,12 @@ def sign_agreement(bhat, btrue, min_abs=0.1):
     bhat, btrue = np.asarray(bhat), np.asarray(btrue)
     m = np.abs(btrue) >= min_abs
     return float(np.mean(np.sign(bhat[m]) == np.sign(btrue[m]))) if m.any() else float("nan")
+
+
+def whitened_map_difference(Ia, Ib, Cinv):
+    """Map disagreement in the whitened norm ||(Ia - Ib) C^{1/2}||_F / ||Ib C^{1/2}||_F (m5-fix D3). Maps are (p, d); Cinv is the
+    (Hartlap) inverse covariance of the summary. Summary directions that no template excites (tiny variance) get weight sqrt(variance),
+    which the plain Frobenius norm ignores; the ratio is unchanged by a scalar rescaling of C."""
+    w, V = np.linalg.eigh(np.linalg.inv(Cinv))
+    half = V * np.sqrt(np.clip(w, 0, None)) @ V.T
+    return float(np.linalg.norm((Ia - Ib) @ half) / np.linalg.norm(Ib @ half))

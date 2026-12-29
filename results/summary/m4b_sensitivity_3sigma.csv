@@ -1,61 +1,61 @@
 subset,method,K,median,n_cases
-"all, 4 sigma (primary)",direct,1,0.0347,668
-"all, 4 sigma (primary)",direct,5,0.0136,668
-"all, 4 sigma (primary)",direct,25,0.0079,668
-"all, 4 sigma (primary)",fisher,1,0.0355,668
-"all, 4 sigma (primary)",fisher,5,0.025,668
-"all, 4 sigma (primary)",fisher,25,0.0229,668
-"all, 4 sigma (primary)",infl_a,1,0.2079,668
-"all, 4 sigma (primary)",infl_a,5,0.1974,668
-"all, 4 sigma (primary)",infl_a,25,0.1893,668
-"all, 4 sigma (primary)",infl_b,1,0.0313,668
-"all, 4 sigma (primary)",infl_b,5,0.0132,668
-"all, 4 sigma (primary)",infl_b,25,0.0107,668
-"all, 3 sigma",direct,1,0.0434,808
-"all, 3 sigma",direct,5,0.0174,808
-"all, 3 sigma",direct,25,0.0092,808
-"all, 3 sigma",fisher,1,0.0475,808
-"all, 3 sigma",fisher,5,0.0287,808
-"all, 3 sigma",fisher,25,0.0275,808
-"all, 3 sigma",infl_a,1,0.2548,808
-"all, 3 sigma",infl_a,5,0.2257,808
-"all, 3 sigma",infl_a,25,0.223,808
-"all, 3 sigma",infl_b,1,0.038,808
-"all, 3 sigma",infl_b,5,0.0167,808
-"all, 3 sigma",infl_b,25,0.0131,808
-"lognormal N=64, 4 sigma",direct,1,0.0687,68
-"lognormal N=64, 4 sigma",direct,5,0.0168,68
-"lognormal N=64, 4 sigma",direct,25,0.0153,68
-"lognormal N=64, 4 sigma",fisher,1,0.0861,68
-"lognormal N=64, 4 sigma",fisher,5,0.0616,68
-"lognormal N=64, 4 sigma",fisher,25,0.042,68
-"lognormal N=64, 4 sigma",infl_a,1,0.5729,68
-"lognormal N=64, 4 sigma",infl_a,5,0.5876,68
-"lognormal N=64, 4 sigma",infl_a,25,0.5603,68
-"lognormal N=64, 4 sigma",infl_b,1,0.0629,68
-"lognormal N=64, 4 sigma",infl_b,5,0.0273,68
-"lognormal N=64, 4 sigma",infl_b,25,0.0236,68
-"lognormal N=64, 3 sigma",direct,1,0.0954,203
-"lognormal N=64, 3 sigma",direct,5,0.0274,203
-"lognormal N=64, 3 sigma",direct,25,0.015,203
-"lognormal N=64, 3 sigma",fisher,1,0.0842,203
-"lognormal N=64, 3 sigma",fisher,5,0.0531,203
-"lognormal N=64, 3 sigma",fisher,25,0.0535,203
-"lognormal N=64, 3 sigma",infl_a,1,0.553,203
-"lognormal N=64, 3 sigma",infl_a,5,0.5482,203
-"lognormal N=64, 3 sigma",infl_a,25,0.5489,203
-"lognormal N=64, 3 sigma",infl_b,1,0.0867,203
-"lognormal N=64, 3 sigma",infl_b,5,0.0391,203
-"lognormal N=64, 3 sigma",infl_b,25,0.0369,203
-"lognormal N=64, excluded by 4 sigma",direct,1,0.1038,137
-"lognormal N=64, excluded by 4 sigma",direct,5,0.0395,137
-"lognormal N=64, excluded by 4 sigma",direct,25,0.0143,137
-"lognormal N=64, excluded by 4 sigma",fisher,1,0.0814,137
-"lognormal N=64, excluded by 4 sigma",fisher,5,0.051,137
-"lognormal N=64, excluded by 4 sigma",fisher,25,0.06,137
-"lognormal N=64, excluded by 4 sigma",infl_a,1,0.5313,137
-"lognormal N=64, excluded by 4 sigma",infl_a,5,0.4867,137
-"lognormal N=64, excluded by 4 sigma",infl_a,25,0.5181,137
-"lognormal N=64, excluded by 4 sigma",infl_b,1,0.0958,137
-"lognormal N=64, excluded by 4 sigma",infl_b,5,0.0437,137
-"lognormal N=64, excluded by 4 sigma",infl_b,25,0.0475,137
+"all, 4 sigma (primary)",direct,1,0.0322,799
+"all, 4 sigma (primary)",direct,5,0.0129,799
+"all, 4 sigma (primary)",direct,25,0.0071,799
+"all, 4 sigma (primary)",fisher,1,0.0343,799
+"all, 4 sigma (primary)",fisher,5,0.0208,799
+"all, 4 sigma (primary)",fisher,25,0.0185,799
+"all, 4 sigma (primary)",infl_a,1,0.1377,799
+"all, 4 sigma (primary)",infl_a,5,0.1424,799
+"all, 4 sigma (primary)",infl_a,25,0.1406,799
+"all, 4 sigma (primary)",infl_b,1,0.0321,799
+"all, 4 sigma (primary)",infl_b,5,0.0154,799
+"all, 4 sigma (primary)",infl_b,25,0.0113,799
+"all, 3 sigma",direct,1,0.0322,800
+"all, 3 sigma",direct,5,0.0129,800
+"all, 3 sigma",direct,25,0.0071,800
+"all, 3 sigma",fisher,1,0.0344,800
+"all, 3 sigma",fisher,5,0.021,800
+"all, 3 sigma",fisher,25,0.0185,800
+"all, 3 sigma",infl_a,1,0.1376,800
+"all, 3 sigma",infl_a,5,0.1424,800
+"all, 3 sigma",infl_a,25,0.1406,800
+"all, 3 sigma",infl_b,1,0.0321,800
+"all, 3 sigma",infl_b,5,0.0154,800
+"all, 3 sigma",infl_b,25,0.0113,800
+"lognormal N=64, 4 sigma",direct,1,0.0635,205
+"lognormal N=64, 4 sigma",direct,5,0.0193,205
+"lognormal N=64, 4 sigma",direct,25,0.0167,205
+"lognormal N=64, 4 sigma",fisher,1,0.0596,205
+"lognormal N=64, 4 sigma",fisher,5,0.0329,205
+"lognormal N=64, 4 sigma",fisher,25,0.0306,205
+"lognormal N=64, 4 sigma",infl_a,1,0.1825,205
+"lognormal N=64, 4 sigma",infl_a,5,0.1717,205
+"lognormal N=64, 4 sigma",infl_a,25,0.1699,205
+"lognormal N=64, 4 sigma",infl_b,1,0.0569,205
+"lognormal N=64, 4 sigma",infl_b,5,0.0245,205
+"lognormal N=64, 4 sigma",infl_b,25,0.024,205
+"lognormal N=64, 3 sigma",direct,1,0.0659,206
+"lognormal N=64, 3 sigma",direct,5,0.0193,206
+"lognormal N=64, 3 sigma",direct,25,0.0166,206
+"lognormal N=64, 3 sigma",fisher,1,0.0598,206
+"lognormal N=64, 3 sigma",fisher,5,0.0334,206
+"lognormal N=64, 3 sigma",fisher,25,0.0303,206
+"lognormal N=64, 3 sigma",infl_a,1,0.1824,206
+"lognormal N=64, 3 sigma",infl_a,5,0.1717,206
+"lognormal N=64, 3 sigma",infl_a,25,0.1718,206
+"lognormal N=64, 3 sigma",infl_b,1,0.0569,206
+"lognormal N=64, 3 sigma",infl_b,5,0.0247,206
+"lognormal N=64, 3 sigma",infl_b,25,0.024,206
+"lognormal N=64, excluded by 4 sigma",direct,1,0.1771,1
+"lognormal N=64, excluded by 4 sigma",direct,5,0.0387,1
+"lognormal N=64, excluded by 4 sigma",direct,25,0.0032,1
+"lognormal N=64, excluded by 4 sigma",fisher,1,0.0805,1
+"lognormal N=64, excluded by 4 sigma",fisher,5,0.0538,1
+"lognormal N=64, excluded by 4 sigma",fisher,25,0.0289,1
+"lognormal N=64, excluded by 4 sigma",infl_a,1,0.1332,1
+"lognormal N=64, excluded by 4 sigma",infl_a,5,0.2304,1
+"lognormal N=64, excluded by 4 sigma",infl_a,25,0.1868,1
+"lognormal N=64, excluded by 4 sigma",infl_b,1,0.0842,1
+"lognormal N=64, excluded by 4 sigma",infl_b,5,0.0573,1
+"lognormal N=64, excluded by 4 sigma",infl_b,25,0.0354,1

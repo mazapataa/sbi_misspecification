@@ -16,6 +16,8 @@ from scipy import stats
 from msbi import fields, simulate, spectra
 
 ROOT = Path(__file__).resolve().parents[1]
+M5_DIR = os.environ.get("M5_DIR", "wp2cnn")   # m5-fix: "wp2cnn_norm" holds the normalized-map data and models; "wp2cnn" is the pre-fix record
+SUF = "" if M5_DIR == "wp2cnn" else "_norm"
 CFG = dict(yaml.safe_load((ROOT / "configs" / "wp2_influence.yaml").read_text()), batch=8)
 N, NS = 64, 5000
 
@@ -33,7 +35,7 @@ def measures(X):
 
 
 def main(cnn_names):
-    out = ROOT / "results" / "summary" / "m5_gaussianity.csv"
+    out = ROOT / "results" / "summary" / f"m5{SUF}_gaussianity.csv"
     rows = []
     fid = [("fid", tuple(spectra.TH0), None)]
     P0 = lambda k: np.where(k > 0, np.abs(k) ** -2.0, 0.0)
@@ -47,7 +49,7 @@ def main(cnn_names):
             rows.append(dict(field=field, sigma_G2=sig, summary=s, **measures(np.log(arr[s][0]))))
         print(field, sig, flush=True)
     for nm in cnn_names:
-        arr = simulate.run_cell("lognormal", N, CFG, 8, fid, n_sims=NS, seed_tag=600, spec=simulate.CnnSpec(ROOT / "results" / "wp2cnn" / nm / "model.pt"))["arrays"]["cnn"]
+        arr = simulate.run_cell("lognormal", N, CFG, 8, fid, n_sims=NS, seed_tag=600, spec=simulate.CnnSpec(ROOT / "results" / M5_DIR / nm / "model.pt"))["arrays"]["cnn"]
         rows.append(dict(field="lognormal", sigma_G2=float(sg_std), summary=f"cnn:{nm}", **measures(arr[0])))
         print("cnn", nm, flush=True)
     new = pd.DataFrame(rows)

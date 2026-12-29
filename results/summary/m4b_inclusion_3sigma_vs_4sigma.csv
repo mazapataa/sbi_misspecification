@@ -3,7 +3,7 @@ gaussian,64,l1,175,175,175
 gaussian,64,ps,175,175,175
 gaussian,128,l1,175,175,175
 gaussian,128,ps,175,175,175
-lognormal,64,l1,175,61,172
-lognormal,64,ps,175,44,171
-lognormal,128,l1,175,171,175
-lognormal,128,ps,175,168,175
+lognormal,64,l1,175,173,175
+lognormal,64,ps,175,171,175
+lognormal,128,l1,175,175,175
+lognormal,128,ps,175,175,175

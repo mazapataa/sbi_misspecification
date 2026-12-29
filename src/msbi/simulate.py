@@ -106,7 +106,7 @@ def _batch(args):
         xmap = None
         if field == "lognormal":
             c = ln_scale(N, cfg)
-            xmap = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid))
+            xmap = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid), cfg.get("lognormal_normalize", True))
             xk = sfft.rfft2(xmap)
         if hasattr(spec, "fn"):
             out[name] = {"cnn": spec.fn(xmap if xmap is not None else sfft.irfft2(xk, s=(N, N)))}
@@ -126,7 +126,7 @@ def calibrate_spec(field, N, cfg):
     xk = Zk * fields._amp(P, grid)
     if field == "lognormal":
         c = ln_scale(N, cfg)
-        x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid))
+        x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), c**2 * fields.gaussian_variance(P, grid), cfg.get("lognormal_normalize", True))
         xk = sfft.rfft2(x)
     if cfg["summaries"].get("peaks_binning", "sigma") == "quantile":
         return spec.with_peak_edges(summaries.peak_quantile_edges(xk, grid, spec, cfg["summaries"]["peak_probs"]))
@@ -219,7 +219,7 @@ def _prior_batch(args):
     if field == "lognormal":
         c = ln_scale(N, cfg)
         s2 = c**2 * (w_full[None] * P).sum((1, 2)) / grid.L**2
-        x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), s2[:, None, None])
+        x = fields.lognormal_from_gaussian(c * sfft.irfft2(xk, s=(N, N)), s2[:, None, None], cfg.get("lognormal_normalize", True))
         xk = sfft.rfft2(x)
     if want_maps:
         return index, (x if x is not None else sfft.irfft2(xk, s=(N, N))).astype(np.float32)

@@ -195,3 +195,14 @@ def test_a1_floor_table_recovers_the_template_noise():
     f = wp2.a1_floor_table(a1).set_index("K")
     np.testing.assert_allclose(f.sd_lnA, f.analytic_sd, rtol=0.05)
     assert f.loc[25, "p95_norm"] < f.loc[1, "p95_norm"] / 4
+
+
+def test_whitened_map_difference_ignores_zero_variance_directions():
+    from msbi import influence
+    C = np.diag([1.0, 1e-8])
+    Ib = np.array([[1.0, 0.0]])
+    Ia = np.array([[1.0, 1000.0]])          # huge disagreement only along a direction of tiny variance
+    assert np.linalg.norm(Ia - Ib) / np.linalg.norm(Ib) > 100
+    assert influence.whitened_map_difference(Ia, Ib, np.linalg.inv(C)) < 0.2
+    assert influence.whitened_map_difference(Ib, Ib, np.linalg.inv(C)) == 0.0
+    assert np.isclose(influence.whitened_map_difference(Ia, Ib, np.linalg.inv(5 * C)), influence.whitened_map_difference(Ia, Ib, np.linalg.inv(C)))
