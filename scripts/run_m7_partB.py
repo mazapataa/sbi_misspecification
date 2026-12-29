@@ -6,19 +6,20 @@ Usage:
 Order of operations (nothing below is reordered):
   1. Seal check. Both sealed files are hashed and compared with configs/heldout.sha256 BEFORE anything parses them; a mismatch or a
      missing entry raises heldout.SealError and nothing is written.
-  2. Parse. The pixel family through heldout.load_sealed_pixel_spec (the only entry point for the sealed pixel file); with
-     --families all, the k-space file through heldout.load_kspace_spec with its recorded hash.
+  2. Parse. The sealed files' structure is not the schema of src/msbi/heldout.py (written before opening), so they are parsed by
+     scripts/heldout_pixel.load and scripts/heldout_kspace.load (transcriptions of the opened files, 29 Dec 2026). At the real root
+     their data must equal the transcription exactly; a stand-in root (tests) may change numbers only.
   3. Held-out alternative simulator, installed at run time (src/ is frozen at tag m7-dev and is not changed):
-       * pixel family: the profile name "HPIX" leaves the Gaussian spectrum unchanged and routes every map simulated under that
-         profile through the sealed pixel operators (heldout.apply_pixel_operators) before the summary (PS, l1, peaks or the CNN).
-         The decision is taken from the calling frame (simulate._batch's `prof`, m7.summaries_at's `profile`), so the base
-         simulator and every development profile are untouched (tested to be bitwise identical). The random numbers of the
-         operators (artifact positions) are seeded by a hash of the map itself: paired runs share them, as the profiles' paired
-         runs share the Gaussian seeds.
-       * k-space families: their profile forms are in the sealed file and are NOT implemented (heldout.py). Using one raises
-         NotImplementedError naming it; implementing them after opening the file is a user decision.
-       * amplitude: the pixel family has no amplitude; the configs' amplitude grid is kept unchanged, so the m values give
-         identical maps (WP1/WP2) or independent template replicates of the same observations (M7). Reported, not altered.
+       * pixel families (two separate profiles, "pixel_window" and "sparse_artifacts", as the sealed file defines them): the
+         spectrum is unchanged and every map simulated under that profile goes through its operator before the summary (PS, l1,
+         peaks or the CNN). The decision is taken from the calling frame (simulate._batch's `prof`, m7.summaries_at's `profile`), so
+         the base simulator and every development profile are untouched (sentinel and tests: bitwise identical). Artifact
+         positions use default_rng([seed, N, map_index]) with map_index = tag * 2**32 + row (heldout_pixel.map_index; the reading of
+         "map_index" in this pipeline is an interpretation for the user to verify).
+       * k-space families ("H-osc", "H-lowk", "H-floor"): delta_lnP(k) from scripts/heldout_kspace.py at the configs' multiplier m,
+         applied as the development profiles are (simulate._profile).
+       * amplitude: the pixel families have no amplitude; the configs' amplitude grid is kept unchanged, so the m values give
+         identical maps (WP1/WP2; de-duplicated by m7_partB_verdicts.py) or the same observations with independent templates (M7).
      The hook is installed in this process and, through the MSBI_HELDOUT_ROOT environment variable and the spawn re-import of
      this module, in every worker process (it re-verifies the seal there).
   4. Runs, each with a held-out copy of its Part A config (configs/*_heldout.yaml: experiment name and profile source changed only;
@@ -27,7 +28,7 @@ Order of operations (nothing below is reordered):
   5. results/m7partB/<run_id>/meta.json: commit, tags at HEAD, `git diff m7-dev --stat`, seal hashes, profile names, per-step wall
      times and the resolved configs. The verdicts are printed by scripts/m7_partB_verdicts.py.
 Before each step a sentinel (one fixed seed, every cell x summary of the step, in this process and in a spawned worker) checks that
-the base and O1 summaries equal the values computed before the hook existed (src/ = tag m7-dev) bitwise and that HPIX differs from base
+the base and O1 summaries equal the values computed before the hook existed (src/ = tag m7-dev) bitwise and that every held-out profile differs from base
 (relative difference > SENTINEL_RTOL); a failure is logged to meta.json and stops the run. Every warning of every process is recorded
 (category, message, location, count) in meta.json. Amplitude-free copies are checked and de-duplicated by m7_partB_verdicts.py.
 --scale smoke shrinks every size (code check on the stand-in only; never for the real run).
@@ -49,11 +50,13 @@ if str(ROOT / "scripts") not in sys.path:
     sys.path.insert(0, str(ROOT / "scripts"))
 
 from msbi import heldout, io, simulate, summaries  # noqa: E402
+import heldout_kspace as HK  # noqa: E402
+import heldout_pixel as HX  # noqa: E402
 
 SEAL_REL, KS_REL, PIX_REL = "configs/heldout.sha256", "configs/heldout.yaml", "configs/heldout_pixel.yaml"
-PIXEL_PROFILE = "HPIX"
+PIXEL_PROFILES, KSPACE_PROFILES = list(HX.NAMES), list(HK.NAMES)
 ENV_ROOT, ENV_FAM, ENV_WARN = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES", "MSBI_PARTB_WARNLOG"
-AMPLITUDE_FREE = [PIXEL_PROFILE]                                   # profiles without an amplitude: m copies must be identical (WP1/WP2/CNN)
+AMPLITUDE_FREE = list(PIXEL_PROFILES)                                   # profiles without an amplitude: m copies must be identical (WP1/WP2/CNN)
 CONFIGS = {  # step -> [(Part A config, held-out config)]
     "h1": [("wp1_lognormal", "wp1_heldout"), ("wp1_controlled", "wp1c_heldout"), ("wp1_physical_q", "wp1pq_heldout")],
     "h2": [("wp2_influence", "wp2_influence_heldout")],
@@ -73,7 +76,7 @@ SMOKE = {
 }
 SMOKE["mix"] = SMOKE["m7"]
 
-_STATE = {"pix": None, "pix_names": set(), "ks_names": set(), "installed": False}
+_STATE = {"pix": None, "ks": None, "pix_names": [], "ks_names": [], "installed": False}
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -91,70 +94,69 @@ def verify_seals(root):
 
 
 def load_family(root, families="all"):
-    """(pixel spec, k-space profile names, seal). The seal check of BOTH files precedes any parse."""
+    """(pixel spec, k-space spec or None, seal). The seal check of BOTH files precedes any parse. At the real root the parsed data must
+    equal the transcriptions in scripts/heldout_pixel.py and scripts/heldout_kspace.py."""
     root = Path(root)
     seal = verify_seals(root)
-    pix = heldout.load_sealed_pixel_spec(root)
-    ks = []
-    if families == "all":
-        ks = [str(f["name"]) for f in heldout.load_kspace_spec(root / KS_REL, seal[KS_REL])["families"]]
-    elif families != "pixel":
+    real = root.resolve() == ROOT.resolve()
+    if families not in ("all", "pixel"):
         raise ValueError(f"families must be 'all' or 'pixel', not {families!r}")
+    pix = HX.load(root / PIX_REL, require_transcription=real)
+    ks = HK.load(root / KS_REL, require_transcription=real) if families == "all" else None
     return pix, ks, seal
+
+
+def heldout_names(pix, ks):
+    return list(pix["families"]) + (list(ks["profiles"]) if ks else [])
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
 # 3. held-out alternative simulator (run-time hook; src/ unchanged)
 # ------------------------------------------------------------------------------------------------------------------------------
-def _caller_profile():
-    """The profile name of the simulation that is calling the summary: simulate._batch's `prof` or m7.summaries_at's `profile`;
-    None for the base simulator (simulate._prior_batch, calibration) and for any other caller."""
+def _caller():
+    """(profile, seed tag, first row) of the simulation that is calling the summary: simulate._batch (`prof`, `seed_tag`, rows
+    index * n ...) or m7.summaries_at (`profile`, `tag`, rows i ...); profile None for the base simulator (simulate._prior_batch,
+    calibration) and any other caller."""
     f = sys._getframe(2)
     for _ in range(8):
         if f is None:
-            return None
-        co = f.f_code
+            return None, None, None
+        co, loc = f.f_code, f.f_locals
         if co.co_name == "_batch" and co.co_filename.endswith("simulate.py"):
-            return f.f_locals.get("prof")
+            return loc.get("prof"), loc.get("seed_tag"), loc.get("index", 0) * loc.get("n", 0)
         if co.co_name == "summaries_at" and co.co_filename.endswith("m7.py"):
-            return f.f_locals.get("profile")
+            return loc.get("profile"), loc.get("tag"), loc.get("i")
         if co.co_name in ("_prior_batch", "calibrate_spec"):
-            return None
+            return None, None, None
         f = f.f_back
-    return None
+    return None, None, None
 
 
-def apply_pixel(maps):
-    """The sealed pixel operators on real maps (..., N, N); the operators' random numbers are seeded by a hash of the maps."""
-    x = np.ascontiguousarray(np.asarray(maps, dtype=float))
-    seed = int.from_bytes(hashlib.sha256(x.tobytes()).digest()[:8], "little")
-    return heldout.apply_pixel_operators(x, _STATE["pix"], np.random.default_rng(seed))
-
-
-def install(pix_spec, ks_names=()):
-    """Patch simulate._profile, summaries.summarize and CnnSpec.fn (idempotent)."""
-    _STATE.update(pix=pix_spec, pix_names={PIXEL_PROFILE}, ks_names=set(ks_names))
+def install(pix_spec, ks_spec=None):
+    """Patch simulate._profile, summaries.summarize and CnnSpec.fn (idempotent; a second call replaces the specs)."""
+    _STATE.update(pix=pix_spec, ks=ks_spec, pix_names=list(pix_spec["families"]), ks_names=list(ks_spec["profiles"]) if ks_spec else [])
     if _STATE["installed"]:
         return
     orig_profile, orig_summarize, orig_fn = simulate._profile, summaries.summarize, simulate.CnnSpec.fn
 
-    def _profile(name, *a, **k):
+    def _profile(name, N, pixel, kmax, m, kmin=None):
         if name in _STATE["pix_names"]:
-            return None                                   # spectrum unchanged; the maps go through the pixel operators
+            return None                                   # spectrum unchanged; the maps go through the pixel operator
         if name in _STATE["ks_names"]:
-            raise NotImplementedError(f"held-out k-space profile {name!r}: its form is in the sealed file and is not implemented "
-                                      "(heldout.py); implementing it after opening the file is a user decision")
-        return orig_profile(name, *a, **k)
+            return HK.profile(_STATE["ks"], name, m)
+        return orig_profile(name, N, pixel, kmax, m, kmin)
 
     def _summarize(xk, grid, spec):
-        if _caller_profile() in _STATE["pix_names"]:
+        prof, tag, row0 = _caller()
+        if prof in _STATE["pix_names"]:
             N = xk.shape[-2]
-            xk = sfft.rfft2(apply_pixel(sfft.irfft2(xk, s=(N, N))))
+            xk = sfft.rfft2(HX.apply(_STATE["pix"], prof, sfft.irfft2(xk, s=(N, N)), tag, row0))
         return orig_summarize(xk, grid, spec)
 
     def _fn(self, maps):
-        if _caller_profile() in _STATE["pix_names"]:
-            maps = apply_pixel(maps).astype(np.asarray(maps).dtype)
+        prof, tag, row0 = _caller()
+        if prof in _STATE["pix_names"]:
+            maps = HX.apply(_STATE["pix"], prof, maps, tag, row0).astype(np.asarray(maps).dtype)
         return orig_fn(self, maps)
 
     simulate._profile, summaries.summarize, simulate.CnnSpec.fn = _profile, _summarize, _fn
@@ -190,14 +192,14 @@ if os.environ.get(ENV_ROOT) and not _STATE["installed"]:          # worker proce
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
-# sentinel: before each step, at one fixed seed, base and O1 summaries equal the frozen (m7-dev) values bitwise and HPIX differs
+# sentinel: before each step, at one fixed seed, base and O1 summaries equal the frozen (m7-dev) values bitwise and every held-out profile differs
 # ------------------------------------------------------------------------------------------------------------------------------
 class SentinelError(RuntimeError):
     pass
 
 
 SENTINEL_TAG = 9917
-SENTINEL_RTOL = 1e-8                                                # HPIX must differ from base by more than this, relatively
+SENTINEL_RTOL = 1e-8                                                # every held-out profile must differ from base by more than this
 SENTINEL_THETA = np.array([[0.0, 2.0], [0.2, 1.8], [-0.2, 2.2], [0.1, 2.1]])
 CNN_MODEL = ROOT / "results" / "wp2cnn_norm" / "mps_seed0" / "model.pt"
 
@@ -211,10 +213,10 @@ def sentinel_cells(step, cfg):
     return [("run_cell", f, N, None) for f in cfg["fields"] for N in cfg["areas"]]
 
 
-def sentinel_compute(cfg, cells, with_heldout):
-    """{(field, N, summary, profile): summaries at SENTINEL_TAG} for base (None), O1 at m = 1 and, if with_heldout, HPIX."""
+def sentinel_compute(cfg, cells, heldout=()):
+    """{(field, N, summary, profile): summaries at SENTINEL_TAG} for base (None), O1 and the held-out profiles `heldout`, all at m = 1."""
     from msbi import m7
-    names = [None, "O1"] + ([PIXEL_PROFILE] if with_heldout else [])
+    names = [None, "O1"] + list(heldout)
     out = {}
     c = dict(cfg, batch=len(SENTINEL_THETA))
     for path, f, N, s in cells:
@@ -231,40 +233,42 @@ def sentinel_compute(cfg, cells, with_heldout):
     return out
 
 
-def sentinel_check(ref, hooked):
-    """Raise SentinelError unless base and O1 equal the reference bitwise and HPIX differs from base in every cell x summary."""
+def sentinel_check(ref, hooked, heldout):
+    """Raise SentinelError unless base and O1 equal the reference bitwise and every held-out profile differs from base in every
+    cell x summary (relative difference above SENTINEL_RTOL: a no-op hook's FFT round trip alone moves values by ~1e-16)."""
     problems, n = [], 0
     for (f, N, s, nm), v in hooked.items():
         n += 1
-        if nm == PIXEL_PROFILE:
-            # "differs" means materially: the FFT round trip of a no-op hook alone moves values by ~1e-16 relative
+        if nm in heldout:
             if np.allclose(v, hooked[(f, N, s, "None")], rtol=SENTINEL_RTOL, atol=0.0):
-                problems.append(f"{f} N={N} {s}: HPIX equals base within rtol {SENTINEL_RTOL:g} (hook inactive)")
+                problems.append(f"{f} N={N} {s}: {nm} equals base within rtol {SENTINEL_RTOL:g} (hook inactive)")
         elif (f, N, s, nm) not in ref or not np.array_equal(v, ref[(f, N, s, nm)]):
             problems.append(f"{f} N={N} {s} {nm}: differs from the frozen value")
-    if not any(k[3] == PIXEL_PROFILE for k in hooked):
-        problems.append("no HPIX value computed")
+    missing = [h for h in heldout if not any(k[3] == h for k in hooked)]
+    if not heldout or missing:
+        problems.append(f"no held-out value computed for {missing or 'any profile'}")
     if problems:
         raise SentinelError("; ".join(problems))
     return n
 
 
-def _sentinel_job(cfg, cells):                                     # runs in a spawned worker: exercises the worker-side hook
-    return sentinel_compute(cfg, cells, True)
+def _sentinel_job(cfg, cells, heldout):                            # runs in a spawned worker: exercises the worker-side hook
+    return sentinel_compute(cfg, cells, heldout)
 
 
 def run_sentinel(step, cfg, ref):
     from concurrent.futures import ProcessPoolExecutor
     cells = sentinel_cells(step, cfg)
+    names = list(_STATE["pix_names"]) + list(_STATE["ks_names"])
     try:
-        n_in = sentinel_check(ref, sentinel_compute(cfg, cells, True))
+        n_in = sentinel_check(ref, sentinel_compute(cfg, cells, names), names)
         with ProcessPoolExecutor(max_workers=1) as ex:
-            n_w = sentinel_check(ref, ex.submit(_sentinel_job, cfg, cells).result())
+            n_w = sentinel_check(ref, ex.submit(_sentinel_job, cfg, cells, names).result(), names)
     except SentinelError:
         raise
     except Exception as e:                                         # noqa: BLE001  any failure of the held-out path stops the run
         raise SentinelError(f"{type(e).__name__}: {e}") from e
-    return dict(cells=len(cells), values_checked_in_process=n_in, values_checked_in_worker=n_w)
+    return dict(cells=len(cells), profiles=names, values_checked_in_process=n_in, values_checked_in_worker=n_w)
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
@@ -339,18 +343,20 @@ def main(argv=None):
         src_diff = _git("diff", "m7-dev", "--name-only", "--", "src")
         if src_diff or _git("status", "--porcelain", "--untracked-files=no"):
             raise RuntimeError(f"full Part B needs a clean tree and src/ identical to tag m7-dev (src diff: {src_diff!r}); commit or revert first")
+    if a.scale == "smoke" and Path(a.heldout_root).resolve() == ROOT.resolve():
+        raise RuntimeError("--scale smoke is a code check on a stand-in root only; it never runs on the sealed family")
     pix, ks, seal = load_family(a.heldout_root, a.families)       # 1-2: raises before anything is written
-    names = [PIXEL_PROFILE] + ks
+    names = heldout_names(pix, ks)
     cfgs = {(step, ho): resolve_config(ho, names, a.scale, a.suffix, step) for step in a.steps for _, ho in CONFIGS[step]}
     # frozen reference values for the sentinel, computed BEFORE the hook exists (src/ equals tag m7-dev; enforced above at full scale)
-    refs = {k: sentinel_compute(c, sentinel_cells(k[0], c), False) for k, c in cfgs.items()}
+    refs = {k: sentinel_compute(c, sentinel_cells(k[0], c)) for k, c in cfgs.items()}
     os.environ[ENV_ROOT], os.environ[ENV_FAM] = str(Path(a.heldout_root).resolve()), a.families
     install(pix, ks)
     head = _git("rev-parse", "HEAD")
     meta = dict(commit=head, tags_at_head=_git("tag", "--points-at", "HEAD").split(), m7_dev_commit=_git("rev-list", "-n", "1", "m7-dev"),
                 diff_vs_m7_dev=_git("diff", "m7-dev", "--stat", "--", "configs", "src", "scripts"), git_status=_git("status", "--porcelain"),
                 heldout_root=str(Path(a.heldout_root).resolve()), seal={k: v for k, v in seal.items()}, families=a.families, profiles=names,
-                pixel_operators=pix["operators"], amplitude_free_profiles=AMPLITUDE_FREE, scale=a.scale, suffix=a.suffix, steps={}, sentinel={})
+                pixel_spec=pix, kspace_spec=ks, amplitude_free_profiles=AMPLITUDE_FREE, scale=a.scale, suffix=a.suffix, steps={}, sentinel={})
     rid = f"partB-{hashlib.sha256(json.dumps([head, a.scale, a.suffix, a.families, names], sort_keys=True).encode()).hexdigest()[:8]}"
     d = ROOT / "results" / ("m7partB" + a.suffix) / rid
     (d / "configs").mkdir(parents=True, exist_ok=True)

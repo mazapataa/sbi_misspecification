@@ -1,5 +1,8 @@
-"""M7 Part B driver and verdict script, tested on a SYNTHETIC STAND-IN held-out family only (tests/fixtures/*_standin.yaml copied into a
-temporary root with its own seal list). No test here opens, parses or hashes configs/heldout.yaml or configs/heldout_pixel.yaml."""
+"""M7 Part B driver and verdict script, tested on a SYNTHETIC STAND-IN held-out family (tests/fixtures/partB_*_standin.yaml: the
+transcription's structure and text with other numbers, copied into a temporary root with its own seal list). The transcribed forms are
+tested from the constants in scripts/heldout_kspace.py and scripts/heldout_pixel.py (TRANSCRIPTION). No test here opens, parses or
+hashes configs/heldout.yaml or configs/heldout_pixel.yaml. Held-out maps are simulated only in the unit tests and the sentinel test
+below (pass/fail; no summary value is printed)."""
 import hashlib
 import json
 import shutil
@@ -17,14 +20,16 @@ FIX = Path(__file__).parent / "fixtures"
 
 import m7_partB_verdicts as V  # noqa: E402
 import run_m7_partB as P  # noqa: E402
+import heldout_kspace as HK  # noqa: E402
+import heldout_pixel as HX  # noqa: E402
 from msbi import heldout, m7, simulate, summaries  # noqa: E402
 
 
 def _standin_root(tmp_path, corrupt=None):
     r = tmp_path / "standin"
     (r / "configs").mkdir(parents=True)
-    shutil.copy(FIX / "heldout_kspace_standin.yaml", r / P.KS_REL)
-    shutil.copy(FIX / "heldout_pixel_standin.yaml", r / P.PIX_REL)
+    shutil.copy(FIX / "partB_kspace_standin.yaml", r / P.KS_REL)
+    shutil.copy(FIX / "partB_pixel_standin.yaml", r / P.PIX_REL)
     lines = []
     for rel in (P.KS_REL, P.PIX_REL):
         h = hashlib.sha256((r / rel).read_bytes()).hexdigest()
@@ -47,7 +52,8 @@ def hooked():
 @pytest.mark.parametrize("which", [P.KS_REL, P.PIX_REL])
 def test_wrong_hash_aborts_before_any_parse(tmp_path, monkeypatch, which):
     root = _standin_root(tmp_path, corrupt=which)
-    monkeypatch.setattr(heldout.yaml, "safe_load", lambda *a, **k: pytest.fail("a sealed file was parsed before the seal check"))
+    for mod in (heldout, HK, HX):
+        monkeypatch.setattr(mod.yaml, "safe_load", lambda *a, **k: pytest.fail("a sealed file was parsed before the seal check"))
     with pytest.raises(heldout.SealError):
         P.load_family(root, "all")
     with pytest.raises(heldout.SealError):
@@ -71,13 +77,26 @@ def test_driver_script_aborts_on_a_wrong_hash_and_writes_nothing(tmp_path):
     assert not out.exists() and not (ROOT / "results" / ("wp1_ho" + suffix)).exists()
 
 
-def test_kspace_family_is_parsed_after_the_seal_check_and_raises_when_used(tmp_path, hooked):
+def test_both_families_are_parsed_after_the_seal_check_and_a_standin_is_refused_as_the_real_data(tmp_path, hooked):
     root = _standin_root(tmp_path)
     pix, ks, seal = P.load_family(root, "all")
-    assert ks == ["KS1"] and [o["type"] for o in pix["operators"]] == ["gaussian_window", "artifacts"] and set(seal) == {P.KS_REL, P.PIX_REL}
-    P.install(pix, ks)
-    with pytest.raises(NotImplementedError):
-        simulate._profile("KS1", 64, 0.4, 5.0, 1.0)
+    assert P.heldout_names(pix, ks) == ["pixel_window", "sparse_artifacts", "H-osc", "H-lowk", "H-floor"] and set(seal) == {P.KS_REL, P.PIX_REL}
+    assert P.load_family(root, "pixel")[1] is None
+    with pytest.raises(ValueError, match="differ from the transcription"):
+        HX.load(root / P.PIX_REL, require_transcription=True)
+    with pytest.raises(ValueError, match="differ from the transcription"):
+        HK.load(root / P.KS_REL, require_transcription=True)
+    bad = tmp_path / "bad.yaml"                                              # a changed formula string is refused even for a stand-in
+    bad.write_text((root / P.KS_REL).read_text().replace("sin(2*pi*ln(k)/P_osc + phi)", "cos(2*pi*ln(k)/P_osc + phi)"))
+    with pytest.raises(ValueError, match="transcribed text"):
+        HK.load(bad, require_transcription=False)
+
+
+def test_smoke_scale_is_refused_at_the_real_root():
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "run_m7_partB.py"), "--scale", "smoke", "--steps", "h1", "--suffix", "_never"],
+                       capture_output=True, text=True, timeout=300)
+    assert r.returncode != 0 and "stand-in root only" in r.stderr
+    assert not (ROOT / "results" / "m7partB_never").exists()
 
 
 def test_hook_leaves_base_and_dev_profiles_bitwise_unchanged_and_alters_only_the_heldout_profile(tmp_path, hooked):
@@ -86,20 +105,21 @@ def test_hook_leaves_base_and_dev_profiles_bitwise_unchanged_and_alters_only_the
     calls = [(f, p) for f in ("gaussian", "lognormal") for p in (None, "S1", "O1")]
     before = {c: m7.summaries_at(c[0], 64, cfg, th, 7, "ps", c[1], 1.0) for c in calls}
     wcfg = yaml.safe_load((ROOT / "configs" / "wp1_lognormal.yaml").read_text()) | {"n_sims": 16, "batch": 8, "calib_maps": 8}
-    sett = [("fid", (0.0, 2.0), None), ("s1", (0.0, 2.0), "S1"), ("hp", (0.0, 2.0), P.PIXEL_PROFILE)]
+    sett = [("fid", (0.0, 2.0), None), ("s1", (0.0, 2.0), "S1"), ("hp", (0.0, 2.0), "pixel_window"), ("ha", (0.0, 2.0), "sparse_artifacts")]
     run_before = simulate.run_cell("lognormal", 64, wcfg, 1, sett[:2], seed_tag=3)["arrays"]
     pix, ks, _ = P.load_family(_standin_root(tmp_path), "pixel")
     P.install(pix, ks)
     for c in calls:
         assert np.array_equal(m7.summaries_at(c[0], 64, cfg, th, 7, "ps", c[1], 1.0), before[c]), c
-    hp = m7.summaries_at("gaussian", 64, cfg, th, 7, "ps", P.PIXEL_PROFILE, 1.0)
-    assert np.array_equal(hp, m7.summaries_at("gaussian", 64, cfg, th, 7, "ps", P.PIXEL_PROFILE, 2.0))    # deterministic; no amplitude
+    hp = m7.summaries_at("gaussian", 64, cfg, th, 7, "ps", "pixel_window", 1.0)
+    assert np.array_equal(hp, m7.summaries_at("gaussian", 64, cfg, th, 7, "ps", "pixel_window", 2.0))     # deterministic; no amplitude
     ratio = (hp - before[("gaussian", None)]).mean(0)                                                      # log PS: the window suppresses high k
     assert ratio[-1] < ratio[0] - 0.5 and abs(ratio[0]) < 0.2
     run_after = simulate.run_cell("lognormal", 64, wcfg, 1, sett, seed_tag=3)["arrays"]
     for k in run_before:
         assert np.array_equal(run_after[k][:2], run_before[k]), k                                         # fid and S1 unchanged
-        assert not np.allclose(run_after[k][2], run_after[k][0]), k                                       # HPIX altered
+        assert not np.allclose(run_after[k][2], run_after[k][0]), k                                       # pixel families altered
+        assert not np.allclose(run_after[k][3], run_after[k][0]), k
     base = simulate.prior_summaries("gaussian", 64, cfg, th, 7)["ps"]                                     # base path never touched
     assert np.allclose(np.log(base), before[("gaussian", None)])
 
@@ -148,17 +168,17 @@ def test_end_to_end_on_the_standin(tmp_path):
         assert r.returncode == 0, r.stderr[-3000:]
         assert "FAILED" not in r.stdout, r.stdout[-3000:]
         meta = json.loads(next((ROOT / "results" / ("m7partB" + suffix)).glob("*/meta.json")).read_text())
-        assert meta["profiles"] == [P.PIXEL_PROFILE] and meta["commit"] and "m7_dev_commit" in meta and set(meta["steps"]) == {"h1", "h2", "cnn", "m7", "mix"}
+        assert meta["profiles"] == P.PIXEL_PROFILES and meta["commit"] and "m7_dev_commit" in meta and set(meta["steps"]) == {"h1", "h2", "cnn", "m7", "mix"}
         assert meta["seal"][P.PIX_REL] == hashlib.sha256((root / P.PIX_REL).read_bytes()).hexdigest()
         assert meta["sentinel"] and all(v["ok"] and v["values_checked_in_worker"] > 0 for v in meta["sentinel"].values()), meta["sentinel"]
-        assert isinstance(meta["warnings"], list) and meta["amplitude_free_profiles"] == [P.PIXEL_PROFILE]
+        assert isinstance(meta["warnings"], list) and meta["amplitude_free_profiles"] == P.PIXEL_PROFILES
         for e in exps[:-1]:
             assert list((ROOT / "results" / e).glob("*/meta.json")), e
         held, missing = V.heldout_tables(suffix)
         assert not missing, missing
         ho = V.verdict_table(held)
         assert len(ho) == len(V.ROWS) and not ho.verdict.str.startswith("ERROR").any(), ho[ho.verdict.str.startswith("ERROR")].statistic.tolist()
-        # the held-out profile was really simulated: D1 under HPIX differs from matched A1 (the stand-in window is strong)
+        # the held-out profile was really simulated: D1 under the pixel families differs from matched A1 (the stand-in window is strong)
         assert held["residual"].n_groups.iloc[0] > 0
     finally:
         for e in exps:
@@ -224,7 +244,7 @@ def test_half_step_gamma2_is_counted_apart_as_by_design():
 def _m4_like():
     import pandas as pd
     rows = []
-    for prof, amps in (("HPIX", (0.5, 1.0, 2.0)), ("O1", (1.0, 2.0))):
+    for prof, amps in (("pixel_window", (0.5, 1.0, 2.0)), ("O1", (1.0, 2.0))):
         for a in amps:
             for K in (1, 5):
                 for meth in ("direct", "infl_b"):
@@ -236,26 +256,23 @@ def _m4_like():
 
 def test_amplitude_free_copies_are_deduplicated_to_m_1():
     t = _m4_like()
-    out = V.dedupe_amplitude_free(t, ["HPIX"])
-    assert set(out[out.profile == "HPIX"].amp) == {1.0} and len(out[out.profile == "HPIX"]) == 4
+    out = V.dedupe_amplitude_free(t, ["pixel_window"])
+    assert set(out[out.profile == "pixel_window"].amp) == {1.0} and len(out[out.profile == "pixel_window"]) == 4
     assert out[out.profile == "O1"].equals(t[t.profile == "O1"].reset_index(drop=True).iloc[:0].pipe(lambda e: out[out.profile == "O1"])) and len(out[out.profile == "O1"]) == 8
     assert V.dedupe_amplitude_free(t, []).equals(t)
 
 
 def test_amplitude_free_copies_that_differ_abort():
     t = _m4_like()
-    t.loc[(t.profile == "HPIX") & (t.amp == 2.0) & (t.K == 5) & (t.method == "infl_b"), "bhat_n"] += 1e-15      # one ulp-scale change
+    t.loc[(t.profile == "pixel_window") & (t.amp == 2.0) & (t.K == 5) & (t.method == "infl_b"), "bhat_n"] += 1e-15      # one ulp-scale change
     with pytest.raises(V.AmplitudeCopyError):
-        V.dedupe_amplitude_free(t, ["HPIX"])
+        V.dedupe_amplitude_free(t, ["pixel_window"])
     t = _m4_like()
     with pytest.raises(V.AmplitudeCopyError):
-        V.dedupe_amplitude_free(t[~((t.profile == "HPIX") & (t.amp == 1.0))], ["HPIX"])                       # m = 1.0 missing
+        V.dedupe_amplitude_free(t[~((t.profile == "pixel_window") & (t.amp == 1.0))], ["pixel_window"])                       # m = 1.0 missing
     t = _m4_like()
     with pytest.raises(V.AmplitudeCopyError):
-        V.dedupe_amplitude_free(t.drop(index=t[(t.profile == "HPIX") & (t.amp == 0.5)].index[:1]), ["HPIX"])  # a case missing at one m
-
-
-SENT_CFG = None
+        V.dedupe_amplitude_free(t.drop(index=t[(t.profile == "pixel_window") & (t.amp == 0.5)].index[:1]), ["pixel_window"])  # a case missing at one m
 
 
 def _sentinel_cfg():
@@ -266,19 +283,139 @@ def _sentinel_cfg():
 def test_sentinel_passes_with_the_hook_and_aborts_when_it_is_disabled(tmp_path, hooked):
     cfg = _sentinel_cfg()
     cells = P.sentinel_cells("m7", cfg)
-    ref = P.sentinel_compute(cfg, cells, False)                                   # frozen values, no hook
-    with pytest.raises(P.SentinelError):                                          # hook absent: the held-out profile is unknown
+    ref = P.sentinel_compute(cfg, cells)                                          # frozen values, no hook
+    with pytest.raises(P.SentinelError):                                          # hook absent: no held-out profile installed
         P.run_sentinel("m7", cfg, ref)
-    root = _standin_root(tmp_path)
-    pix, ks, _ = P.load_family(root, "pixel")
+    pix, ks, _ = P.load_family(_standin_root(tmp_path), "all")
     P.install(pix, ks)
-    assert P.sentinel_check(ref, P.sentinel_compute(cfg, cells, True)) == 12      # 2 fields x 2 summaries x (base, O1, HPIX)
-    P.install({"schema": pix["schema"], "operators": []}, ks)                     # hook disabled: operators removed, HPIX = base
-    with pytest.raises(P.SentinelError, match="HPIX equals base"):
-        P.sentinel_check(ref, P.sentinel_compute(cfg, cells, True))
+    names = P.heldout_names(pix, ks)
+    assert P.sentinel_check(ref, P.sentinel_compute(cfg, cells, names), names) == 2 * 2 * 7    # 2 fields x 2 summaries x (base, O1, 5 held-out)
+    P.install({**pix, "families": {**pix["families"], "pixel_window": {**pix["families"]["pixel_window"], "sigma_pixels": 0.0}}}, ks)
+    with pytest.raises(P.SentinelError, match="pixel_window equals base"):          # pixel_window disabled (sigma 0: identity)
+        P.sentinel_check(ref, P.sentinel_compute(cfg, cells, names), names)
+    ks0 = {**ks, "profiles": {**ks["profiles"], "H-floor": {**ks["profiles"]["H-floor"], "base_amplitude": {"c": 0.0}}}}
+    P.install(pix, ks0)
+    with pytest.raises(P.SentinelError, match="H-floor equals base"):                # a k-space form disabled (c = 0)
+        P.sentinel_check(ref, P.sentinel_compute(cfg, cells, names), names)
     P.install(pix, ks)
     bad = dict(ref)
     k = next(iter(bad))
     bad[k] = bad[k] + 1e-12                                                       # a frozen value that is not reproduced bitwise
     with pytest.raises(P.SentinelError, match="differs from the frozen value"):
-        P.sentinel_check(bad, P.sentinel_compute(cfg, cells, True))
+        P.sentinel_check(bad, P.sentinel_compute(cfg, cells, names), names)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# transcription of the opened sealed files (29 Dec 2026): unit tests from the quoted formulas, constants from TRANSCRIPTION
+# ---------------------------------------------------------------------------------------------------------------------------------
+T_K, T_P = HK.TRANSCRIPTION, HX.TRANSCRIPTION
+
+
+def test_transcribed_constants():
+    assert T_K["amplitude_multipliers"] == [0.25, 0.5, 1.0, 1.5, 2.0]
+    pr = T_K["profiles"]
+    assert (pr["H-osc"]["base_amplitude"], pr["H-osc"]["constants"]) == ({"a": 0.05}, {"P_osc": 2.0, "phi": 0.0})
+    assert (pr["H-lowk"]["base_amplitude"], pr["H-lowk"]["constants"]) == ({"a": 0.10}, {"kb": 0.3, "p": 2})
+    assert (pr["H-floor"]["base_amplitude"], pr["H-floor"]["constants"]) == ({"c": 0.01}, {})
+    assert T_P["families"] == {"pixel_window": {"operation": "gaussian_smoothing", "sigma_pixels": 0.75},
+                               "sparse_artifacts": {"fraction_of_pixels": 0.005, "value_field_std": 5.0, "seed": 20261223}}
+
+
+# Spot values by hand from the quoted formulas, at multiplier 1 (a = 0.05 / 0.10, c = 0.01):
+#   H-osc  ln(1 + a sin(2 pi ln k / 2)): k = e^0.5 -> sin(pi/2) = 1 -> ln 1.05; k = 1 -> sin 0 = 0 -> 0; k = e^1.5 -> sin(3 pi/2) = -1 -> ln 0.95
+#   H-lowk ln(1 - a (1 - x/(1+x))), x = (k/0.3)^2: k = 0.3 -> x = 1 -> ln(1 - 0.1 * 0.5) = ln 0.95; k = 0.6 -> x = 4 -> ln(1 - 0.1 * 0.2) = ln 0.98;
+#          k = 0.15 -> x = 0.25 -> ln(1 - 0.1 * 0.8) = ln 0.92
+#   H-floor ln(1 + 0.01 k^2): k = 1 -> ln 1.01; k = 5 -> ln 1.25; k = 10 -> ln 2
+SPOTS = {"H-osc": [(np.exp(0.5), np.log(1.05)), (1.0, 0.0), (np.exp(1.5), np.log(0.95))],
+         "H-lowk": [(0.3, np.log(0.95)), (0.6, np.log(0.98)), (0.15, np.log(0.92))],
+         "H-floor": [(1.0, np.log(1.01)), (5.0, np.log(1.25)), (10.0, np.log(2.0))]}
+
+
+@pytest.mark.parametrize("name", HK.NAMES)
+def test_kspace_spot_values_by_hand(name):
+    f = HK.profile(T_K, name, 1.0)
+    for k, want in SPOTS[name]:
+        assert f(np.array([k]))[0] == pytest.approx(want, rel=1e-12, abs=1e-15), (name, k)
+    k, want = SPOTS[name][0]                                                     # the multiplier scales the base amplitude
+    a2 = HK.profile(T_K, name, 2.0)(np.array([k]))[0]
+    assert a2 == pytest.approx({"H-osc": np.log(1.10), "H-lowk": np.log(0.90), "H-floor": np.log(1.02)}[name], rel=1e-12)
+
+
+@pytest.mark.parametrize("N", [64, 128, 256, 512])
+@pytest.mark.parametrize("name", HK.NAMES)
+def test_kspace_spectrum_positive_and_finite_on_the_analysis_range(name, N):
+    L = N * 0.4
+    k = np.geomspace(2 * 2 * np.pi / L, 5.0, 4001)
+    for m in T_K["amplitude_multipliers"]:
+        P = np.exp(0.0 - 2.0 * np.log(k) + HK.profile(T_K, name, m)(k))
+        assert np.isfinite(P).all() and (P > 0).all(), (name, N, m)
+    assert np.isfinite(HK.profile(T_K, name, 2.0)(np.array([1e-3, 2 * np.pi / 204.8, 7.85]))).all()   # also outside the range: k_f(512) .. Nyquist
+
+
+@pytest.mark.parametrize("name", HK.NAMES)
+def test_kspace_multiplier_zero_leaves_the_base_spectrum_unchanged(name, tmp_path, hooked):
+    k = np.geomspace(0.05, 8, 200)
+    assert np.array_equal(HK.profile(T_K, name, 0.0)(k), np.zeros_like(k))
+    cfg = yaml.safe_load((ROOT / "configs" / "m7_dev.yaml").read_text())
+    th = np.array([[0.1, 2.0], [-0.2, 1.8]])
+    base = {f: m7.summaries_at(f, 64, cfg, th, 11, "ps") for f in ("gaussian", "lognormal")}
+    pix, ks, _ = P.load_family(_standin_root(tmp_path), "all")
+    P.install(pix, {**ks, "profiles": T_K["profiles"]})                          # the transcribed forms
+    for f in base:
+        assert np.array_equal(m7.summaries_at(f, 64, cfg, th, 11, "ps", name, 0.0), base[f]), (name, f)
+
+
+def test_pixel_window_is_the_quoted_fourier_multiplication():
+    rng = np.random.default_rng(0)
+    x = rng.normal(size=(2, 16, 16))
+    y = HX.pixel_window(x, 0.75)
+    kx = 2 * np.pi * np.fft.fftfreq(16)
+    w = np.exp(-0.75 ** 2 * (kx[:, None] ** 2 + kx[None, :] ** 2) / 2)
+    assert np.allclose(np.fft.fft2(y), np.fft.fft2(x) * w, atol=1e-12)           # exp(-sigma^2 |k_pix|^2 / 2), k_pix in rad/pixel
+    assert np.allclose(y.mean((1, 2)), x.mean((1, 2)), atol=1e-14)               # periodic, k = 0 untouched
+    assert np.allclose(HX.pixel_window(x, 0.0), x, atol=1e-14)
+    one = np.zeros((1, 16, 16)); one[0, 0, 0] = 1.0                              # periodic boundary: the kernel wraps around
+    k = HX.pixel_window(one, 0.75)[0]
+    assert k[0, 1] == pytest.approx(k[0, -1], rel=1e-12) and k[1, 0] == pytest.approx(k[-1, 0], rel=1e-12)
+
+
+def test_sparse_artifacts_as_quoted():
+    f = T_P["families"]["sparse_artifacts"]
+    assert HX.n_pixels(64, f["fraction_of_pixels"]) == 20 and HX.n_pixels(128, 0.005) == 82 and HX.n_pixels(512, 0.005) == 1311
+    rng = np.random.default_rng(1)
+    x = 1.0 + 0.3 * rng.normal(size=(3, 64, 64))
+    idx = [HX.map_index(7, r) for r in range(3)]
+    y = HX.sparse_artifacts(x, idx, f["fraction_of_pixels"], f["value_field_std"], f["seed"])
+    for i in range(3):
+        pos = np.random.default_rng([20261223, 64, idx[i]]).choice(64 * 64, size=20, replace=False)
+        assert len(set(pos)) == 20
+        want = x[i].mean() + 5.0 * x[i].std(ddof=0)                              # replaced, with mean and std before insertion
+        assert np.array_equal(np.flatnonzero(y[i] != x[i]), np.sort(pos))
+        assert np.all(y[i].reshape(-1)[pos] == want)
+    assert np.array_equal(x, 1.0 + 0.3 * np.random.default_rng(1).normal(size=(3, 64, 64)))   # input untouched
+    p0 = set(HX.artifact_positions(64, idx[0], 0.005, 20261223))                  # independent across maps and seed sets
+    assert p0 != set(HX.artifact_positions(64, idx[1], 0.005, 20261223)) and p0 != set(HX.artifact_positions(64, HX.map_index(8, 0), 0.005, 20261223))
+    with pytest.raises(ValueError):
+        HX.map_index(-1, 0)
+    with pytest.raises(ValueError):
+        HX.map_index(0, 2 ** 32)
+
+
+def test_artifact_positions_follow_the_map_row_and_tag_through_the_hook(tmp_path, hooked):
+    """The hook gives map row r of seed set `tag` the index map_index(tag, r) for both simulation paths, so batching does not matter."""
+    cfg = yaml.safe_load((ROOT / "configs" / "m7_dev.yaml").read_text())
+    pix, ks, _ = P.load_family(_standin_root(tmp_path), "pixel")
+    P.install(pix, ks)
+    th = np.tile([[0.0, 2.0]], (6, 1))
+    a = m7.summaries_at("gaussian", 64, dict(cfg, batch=6), th, 21, "ps", "sparse_artifacts")
+    b = m7.summaries_at("gaussian", 64, dict(cfg, batch=6), th, 22, "ps", "sparse_artifacts")
+    assert not np.array_equal(a, b)
+    wcfg = yaml.safe_load((ROOT / "configs" / "wp1_lognormal.yaml").read_text()) | {"n_sims": 6, "batch": 3, "calib_maps": 8}
+    seen = []
+    orig = HX.sparse_artifacts
+    try:
+        HX.sparse_artifacts = lambda maps, idx, *r: (seen.append(list(idx)), orig(maps, idx, *r))[1]
+        simulate.run_cell("gaussian", 64, wcfg, 1, [("a", (0.0, 2.0), "sparse_artifacts")], seed_tag=5)
+    finally:
+        HX.sparse_artifacts = orig
+    assert sorted(i for s_ in seen for i in s_) == [HX.map_index(5, r) for r in range(6)]
