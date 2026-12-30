@@ -340,7 +340,7 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - Non-convergence: 2,277 of 17,000 D1 observations (and 1,284 of 17,000 A1 copies), all Pt (D up to 0.79); every Kb, Ks and Pc observation converged. Iteration counts (D1): 67 / 9,858 / 1,788 / 1,827 / 3,460 after 1–5 corrections.
   - Equal-weight mixture with the iterated template, max |coverage error| over π and HPD68/95: low D 0.004, high D 0.113, pooled 0.033; per high-D cell Ks 0.014–0.039, Pt 0.165–0.251, Pc ℓ1 0.30–0.32 (n = 1 group each).
   - NaN: 0 in per-observation errors and in group residuals.
-- Commits: stage 2 (hash in the next line once committed).
+- Commits: stage 2 be19b57.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
