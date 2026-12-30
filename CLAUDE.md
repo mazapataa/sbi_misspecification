@@ -320,7 +320,7 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - Iteration counts: all 40,000 D1 observations converged (3,700 after 1 correction, 36,115 after 2, 185 after 3); none failed to converge.
   - Verdict population (537 groups): residual post 0.184, true 0.185, iterated 0.184; per profile × stratum |iter − post| ≤ 0.017. No NaN.
   - Expected (INFERRED, stated in the task): where D ≈ 0, iterated = post. Observed: on the dev profiles (D ≤ 0.027) iterated = post within 0.02.
-- Commits: stage 1 is recorded in the commit that adds this section (hash in the next line once committed).
+- Commits: stage 1 93fb9c0.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
