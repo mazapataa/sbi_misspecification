@@ -1,0 +1,16 @@
+# M7b stage 2 (CLAUDE.md sec. 3l): development candidate profiles for the domain x theta-dependence design. Dev only.
+# Simulator, seeds, priors and NPEs as configs/m7_dev.yaml (M7 Part A); profiles from msbi.m7b. Nothing here refers to the sealed
+# held-out family. The 2x2 cells are classified at the profile x summary x field level (D depends on the summary).
+experiment: m7b_dev
+base_config: configs/m7_dev.yaml       # pixel, kmax, batch, summaries, seed, prior, theta0, base NPEs, S, n_real, n_sigma_maps
+profiles:
+  Kb: {domain: k, design: theta-independent, strengths: [0.05, 0.1, 0.2, 0.4]}    # a: Delta ln P = a exp(-(ln k)^2 / (2 0.3^2))
+  Ks: {domain: k, design: theta-dependent, strengths: [0.05, 0.1, 0.2, 0.4]}      # a: Delta ln P = ln(1 - a x/(1+x)), x = (k/kb)^2, kb = 0.5 e^{ln A}
+  Pc: {domain: pixel, design: smoothing, strengths: [1.0, 2.0, 4.0]}              # w px (setting 2; 0.5x and 2x)
+  Pt: {domain: pixel, design: saturation, strengths: [4.0, 2.0, 1.0]}             # c = factor x map s.d. at theta0 (setting 2; 0.5x strength = 4, 2x = 1)
+theta_D: [0.0, 2.0]                     # D and bias at (0, 2) and at the five M7 theta0
+pt_cref: {theta: [0.0, 2.0], n_maps: 200, tag: 7400}
+D: {K: 100, n_fid: 1000, n_sigma: 100, B: 1000, tags: {points: 7100, fid: 7200, sigma: 7300}}
+bias: {n_real: 40, tag_theta0: 1000, tag_center: 1100}
+selection: {D_high: 0.1, D_low: 0.03}   # stage 2c: cells with D(0, 2) >= 0.1 and with D(0, 2) <= 0.03
+remedy: {K: 5, tol: 0.1, max_iter: 5, tag_template: 8000, tag_template_a1: 8500, seed_none: 517, seed_iter: 617}

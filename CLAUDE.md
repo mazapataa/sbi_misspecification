@@ -322,6 +322,26 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - Expected (INFERRED, stated in the task): where D ≈ 0, iterated = post. Observed: on the dev profiles (D ≤ 0.027) iterated = post within 0.02.
 - Commits: stage 1 93fb9c0.
 
+**Stage 2 (dev candidate profiles for the 2x2; dev test of the iterated template; 30 Dec 2026).** Dev only, except (a) (read-only, EXPLORATORY). No held-out file, no seal, no registration; `configs/m7_dev.yaml` and `configs/heldout*.yaml` untouched.
+- *User decision (29 Dec, logged): 2x2 design, domain × θ-dependence measured by D.* **Implementation note:** cells are classified at the profile × summary × field level (in practice profile × strength × summary × field × N), because D depends on the summary (pixel_window: 0.003 in PS, 0.13 in ℓ1).
+- *Code:* `src/msbi/m7b.py` (profiles Kb, Ks, Pc, Pt; `summaries_all`, which reproduces `m7.summaries_at` bitwise for the base and the M7 profiles; `paired_template_all`), `tests/test_m7b.py` (14 tests), `configs/m7b_dev.yaml`, scripts `m7b_s2a_K_extreme.py`, `m7b_s2b_D_dev.py`, `m7b_s2c_iter_dev.py`. Pc is the continuous w-pixel box (transfer sinc(w f)), not the discrete w-pixel average; Pt's c = factor × the mean per-map pixel s.d. of base maps at (0, 2) (factor 4, 2, 1 = 0.5×, setting, 2× strength).
+- *(a) EXPLORATORY: K = 1 against K = 5 at ≥ 5σ* (`m7b_s2a_K_extreme.csv`; 74 held-out groups). The residual does not shrink with K: quadrature-excess ratio K1/K5 = 0.97–1.01 for ref = post and 0.96–1.22 for ref = true (√5 = 2.24 for template noise). With ref = true, pixel_window ℓ1 sits at its cell floor (0.12–0.13 against 0.13–0.15); the remaining oracle excess is in pixel_window PS (0.345 against 0.187 Gaussian, 0.447 against 0.337 lognormal) and sparse_artifacts Gaussian PS (0.220 against 0.187). INFERRED: the extreme-bias leftover is not template noise (paired templates are nearly noise-free, M4), so it is K-independent: NPE extrapolation or box projection; the post − true gap itself is the θ_ref effect.
+- *(b) D and bias of the dev candidates* (`m7b_s2b_D_dev.csv`, per-θ in `m7b_s2b_D_dev_by_theta.csv`; 112 cells, 0 NaN; 123 s). D at (0, 2):
+  - Kb: PS ≤ 0.001 (Gaussian), 0.003–0.033 (lognormal); ℓ1 0.005–0.054 (grows with a: 0.4 is "middle" in ℓ1). θ-independent in PS as built.
+  - Ks: 0.018–0.020 (a = 0.05), 0.036–0.042 (0.1), 0.079–0.091 (0.2), 0.189–0.213 (0.4), the same in PS and ℓ1.
+  - Pc: PS ≤ 0.02 at every width (bias up to 24σ), ℓ1 0.023–0.025 (w = 1), 0.086–0.093 (2), 0.28–0.31 (4): the pixel_window pattern.
+  - Pt: 0.09–0.10 (Gaussian, factor 4), 0.32–0.47 (lognormal, 4), 0.27–0.65 (2), 0.55–0.78 (1).
+  - Locality: D's range over the five M7 θ0 is narrow for Kb, Ks and Pc (±15–25%), wide for Pt (e.g. 0.49–0.79 at factor 1, 0.21–0.56 lognormal at factor 4).
+  - So the 2x2 can be filled on dev: k-space low (Kb, Ks a ≤ 0.05), k-space high (Ks a = 0.4), pixel low (Pc in PS; Pc w = 1 in ℓ1), pixel high (Pt; Pc w = 4 in ℓ1).
+- *(c) Dev test of the remedy* (`m7b_s2c_iter_dev.csv`, `figures/m7b_s2c_contraction.png`; 34 high-D (D ≥ 0.1) and 51 low-D (≤ 0.03) units; 17,000 D1 observations plus matched A1 copies; 993 s on 4 processes + 286 s smoke job). 3σ exclusions: 97 of 425 groups (Pt 48, Pc 46, Ks 3). Population (inc3, bias ≥ 0.5σ): 268 groups.
+  - High D (101 groups): residual one-step 0.949, iterated 0.184, oracle 0.149, cell floor 0.154 (≥ 5σ: 1.684 / 0.171 / 0.149, floor 0.136). Low D (167): 0.165 / 0.167 / 0.168, floor 0.186: iterated = one-step = oracle within 0.02 in every low-D cell × stratum.
+  - Iterated against oracle in the high-D cells: within 0.04 for Ks and Pc ℓ1; Pt is worse (Pt lognormal PS 0.327 against oracle 0.182; Pt ℓ1 Gaussian ≥ 5σ 0.185 against 0.126).
+  - Contraction: the measured median error follows D^t × bias for the first 1–3 corrections, then stops at about the cell floor (fig.). INFERRED: the template remedy's θ_ref error decays geometrically at rate ≈ D, as the linear picture predicts.
+  - Non-convergence: 2,277 of 17,000 D1 observations (and 1,284 of 17,000 A1 copies), all Pt (D up to 0.79); every Kb, Ks and Pc observation converged. Iteration counts (D1): 67 / 9,858 / 1,788 / 1,827 / 3,460 after 1–5 corrections.
+  - Equal-weight mixture with the iterated template, max |coverage error| over π and HPD68/95: low D 0.004, high D 0.113, pooled 0.033; per high-D cell Ks 0.014–0.039, Pt 0.165–0.251, Pc ℓ1 0.30–0.32 (n = 1 group each).
+  - NaN: 0 in per-observation errors and in group residuals.
+- Commits: stage 2 (hash in the next line once committed).
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
