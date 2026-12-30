@@ -286,6 +286,19 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
   - Mixture: max |coverage error| 0.0333; max-loss none 1.036, corrected 1.043, mixture 0.891 (difference −0.145); the rule would still give FAIL, because 0.0333 > 0.03 (sparse_artifacts remains).
 - *(e) H1 γ² upper limit per profile × field × summary × N* (`m7_partB_diag_e_h1_gamma2.csv`): every cell is far below 130. The largest is H-osc ℓ1, 11.2–22.4. Next come H-osc lognormal PS (up to 4.86) and H-osc Gaussian PS (1.1–1.3), then sparse_artifacts lognormal peaks (0.77–1.56). Every other profile stays ≤ 0.75.
 - *(f) CNN flag.* All 7 genuine first-order failures are H-floor (θ0 #2–#4, m = 1.5 and 2; 6 on MPS seed 0 and 1 on seed 1), with 2 of the 7 flagged at every K. Hit rate 2/7 = 0.29, Wilson 95% interval [0.08, 0.64]. There are 0 false alarms among 315 included cases. No pixel_window CNN case is included at 3σ (θ†_n ≈ 3.11, outside the box).
+- *(g) Template-corrected residual (K = 5, θ_ref = posterior mean) and p\*, per profile × summary × field × bias-norm stratum* (`scripts/diagnostics/m7_partB_diagnostics_gh.py`, `m7_partB_diag_g_residual_pstar.csv`). Population as in the verdict row: 546 D1 groups included at 3σ with uncorrected bias ≥ 0.5σ, so the "< 1" stratum is [0.5, 1); pooled floor 0.160.
+  - pixel_window: the residual is high in every cell where it has groups. PS (only ≥ 5σ): 0.45 Gaussian, 0.49 lognormal. ℓ1: 0.45–0.47 at 2–5σ and 0.85–0.93 at ≥ 5σ.
+  - All 10 p* values outside [0.4, 0.6] are pixel_window PS at ≥ 5σ: 0.367–0.368 Gaussian, 0.396 lognormal. The ℓ1 values sit at 0.466–0.489.
+  - sparse_artifacts: the residual is high in PS (Gaussian 0.39 / 0.59 / 2.21 at 1–2 / 2–5 / ≥ 5σ; lognormal 0.28–0.52) and near the floor in ℓ1 (0.14–0.22, except lognormal 2–5σ at 0.30).
+  - k-space: H-osc lognormal PS has 0.35–0.44, and H-floor lognormal PS 0.27–0.37. Every other k-space cell is 0.13–0.22.
+  - The lognormal PS cells also have a higher matched-A1 floor of their own (median 0.287 against 0.13–0.18 elsewhere).
+- *(h) Oracle θ_ref ("true") next to θ_ref = posterior mean ("post"), per profile × stratum* (`m7_partB_diag_h_oracle_ref.csv`). Pooled residual: post 0.278, true 0.187.
+  - pixel_window: 0.470 → 0.159 at 2–5σ and 0.846 → 0.131 at ≥ 5σ.
+  - sparse_artifacts: 0.488 → 0.208 at 2–5σ, 2.207 → 0.220 at ≥ 5σ (n = 10), and 0.263 → 0.213 at 1–2σ.
+  - k-space: |true − post| ≤ 0.033 in every stratum.
+  - Prediction (INFERRED, stated before the check): with the oracle, pixel_window and sparse_artifacts at ≥ 2σ drop to ≤ floor + 0.05 = 0.210, and the k-space profiles have post ≈ true.
+  - Outcome: met for pixel_window (both strata), for sparse_artifacts at 2–5σ (0.208) and for the k-space profiles. Not met for sparse_artifacts at ≥ 5σ (0.220 > 0.210, n = 10). The oracle reference point removes most of the excess residual of the two pixel families.
+  - Hypothesis (user decision 29 Dec; recorded, not tested): the excess comes from the θ-dependence of the template (template built at the posterior mean, which lies far from θ0 when the bias is large). It is to be tested later on new dev profiles.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
