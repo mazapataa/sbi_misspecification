@@ -178,6 +178,8 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 
 ## 3k. M7 Part A design (decision of 28 Dec 2026: remedy comparison, no routing) and its pre-registration (28 Dec 2026, before the Part A run)
 
+M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnostics EXPLORATORY (4217953, b221ac7).
+
 **Design decision (user, 28 Dec 2026).** M7 compares remedies; it does not route. No classifier, no routing policy and no θ-dependent GoF null grid are built for it (the grid stays in the draft as "not required"). The §3h/§3i M6 results are unchanged. Sealed files are not opened in Part A.
 
 **Classes** (field testbeds, development simulator only):
@@ -298,7 +300,7 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
   - k-space: |true − post| ≤ 0.033 in every stratum.
   - Prediction (INFERRED, stated before the check): with the oracle, pixel_window and sparse_artifacts at ≥ 2σ drop to ≤ floor + 0.05 = 0.210, and the k-space profiles have post ≈ true.
   - Outcome: met for pixel_window (both strata), for sparse_artifacts at 2–5σ (0.208) and for the k-space profiles. Not met for sparse_artifacts at ≥ 5σ (0.220 > 0.210, n = 10). The oracle reference point removes most of the excess residual of the two pixel families.
-  - Hypothesis (user decision 29 Dec; recorded, not tested): the excess comes from the θ-dependence of the template (template built at the posterior mean, which lies far from θ0 when the bias is large). It is to be tested later on new dev profiles.
+  - Hypothesis (user decision 29 Dec; INFERRED, post hoc; recorded, not tested): the excess comes from building the template at the wrong θ for operators whose effect on the summary depends on θ. Two conditions act together: (1) the summary-space effect depends on θ (the pixel operators act on the realised map; the sparse_artifacts amplitude is mean + 5 std of that map); (2) the bias is large, so θ_ref = posterior mean lies far from the true θ. Where (1) does not hold (k-space, additive in ln P), the choice of θ_ref does not matter (post ≈ true in h). The oracle changes only the template, not the NPE, so NPE extrapolation and box leakage are not the primary cause. The oracle uses θ_true and is a diagnosis, not a remedy. Untested also: the oracle's effect on p* and on mixture coverage. Lesson for future registrations: compare residuals with cell-matched floors (lognormal PS 0.287 against pooled 0.160). To be tested on new dev profiles and a fresh sealed set.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
