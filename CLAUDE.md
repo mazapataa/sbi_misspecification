@@ -302,6 +302,26 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - Outcome: met for pixel_window (both strata), for sparse_artifacts at 2–5σ (0.208) and for the k-space profiles. Not met for sparse_artifacts at ≥ 5σ (0.220 > 0.210, n = 10). The oracle reference point removes most of the excess residual of the two pixel families.
   - Hypothesis (user decision 29 Dec; INFERRED, post hoc; recorded, not tested): the excess comes from building the template at the wrong θ for operators whose effect on the summary depends on θ. Two conditions act together: (1) the summary-space effect depends on θ (the pixel operators act on the realised map; the sparse_artifacts amplitude is mean + 5 std of that map); (2) the bias is large, so θ_ref = posterior mean lies far from the true θ. Where (1) does not hold (k-space, additive in ln P), the choice of θ_ref does not matter (post ≈ true in h). The oracle changes only the template, not the NPE, so NPE extrapolation and box leakage are not the primary cause. The oracle uses θ_true and is a diagnosis, not a remedy. Untested also: the oracle's effect on p* and on mixture coverage. Lesson for future registrations: compare residuals with cell-matched floors (lognormal PS 0.287 against pooled 0.160). To be tested on new dev profiles and a fresh sealed set.
 
+## 3l. M7b (branch `m7b` from main 018eddc)
+
+**User decision (29 Dec): run a short confirmatory extension M7b before the write-up. The profile design is still open; do not create new profiles yet.**
+
+**Stage 1 (measure the mechanism; build the iterated template).** EXPLORATORY where it touches the opened held-out family; dev-only otherwise. No new held-out file, no seal, no change to the M7 rules, verdicts or §3k text.
+- *Code:* `m7.template_sensitivity` (D) and `m7.iterate_template`, each with unit tests in `tests/test_m7.py`. Scripts `scripts/m7b_a_oracle_by_cell.py`, `m7b_b_D.py` and `m7b_c_iter_dev.py`.
+- *(a) EXPLORATORY: oracle split by cell* (`results/summary/m7b_a_oracle_by_cell.csv`). This is table h of the §3k diagnostics split by profile × summary × field (same population and strata). The post − true gap sits in pixel_window ℓ1 (+0.59 to +0.69 pooled; up to +0.81 at ≥ 5σ) and sparse_artifacts Gaussian PS (+0.32 pooled; +1.99 at ≥ 5σ, n = 10). Smaller gaps: sparse_artifacts lognormal PS +0.06 and pixel_window PS +0.04 to +0.10. Every k-space cell lies in −0.016 to +0.022.
+- *(b) Template sensitivity D at θ0 = (0, 2)* (`m7b_b_D.csv`; 80 rows, no NaN; 90% bootstrap over K = 100 paired runs).
+  - D is the spectral norm of (Π ∂Δ/∂θ_k) σ_k/σ_j, with step 1σ_k and m = 1.
+  - Dev profiles (dev): D ≤ 0.027 everywhere; Gaussian PS ≈ 0 (≤ 2e-4).
+  - Held-out (EXPLORATORY): k-space ≤ 0.037. pixel_window ℓ1 0.13–0.14 but PS 0.003–0.005. sparse_artifacts PS 0.15–0.27, ℓ1 0.04–0.11.
+  - Check (EXPLORATORY, post hoc). D (mean over N) × the median uncorrected bias against post − true, over 18 held-out profile × summary × field cells: **Spearman ρ = 0.87** (p = 2e-6). D alone gives 0.66. Figure `figures/m7b_D_vs_gap.png`; table `m7b_b_check_D_vs_gap.csv`.
+  - INFERRED: D is a local (θ0) linear measure. pixel_window PS has small D but a huge bias (14–28σ), and D × bias (0.05–0.10) still matches its gap (0.04–0.10).
+- *(c) Iterated template on the M7 dev cells (dev)* (`m7b_c_iter_dev.csv`; per observation in `results/m7b/`, not committed).
+  - Setup: K = 5, stop at max |Δθ_ref|/σ < 0.1 or 5 corrections. Iteration 1 uses Part A's template seeds and matches Part A's one-step template to posterior Monte Carlo noise (per observation median 0.030σ, maximum 0.21σ).
+  - Iteration counts: all 40,000 D1 observations converged (3,700 after 1 correction, 36,115 after 2, 185 after 3); none failed to converge.
+  - Verdict population (537 groups): residual post 0.184, true 0.185, iterated 0.184; per profile × stratum |iter − post| ≤ 0.017. No NaN.
+  - Expected (INFERRED, stated in the task): where D ≈ 0, iterated = post. Observed: on the dev profiles (D ≤ 0.027) iterated = post within 0.02.
+- Commits: stage 1 is recorded in the commit that adds this section (hash in the next line once committed).
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
