@@ -1,0 +1,25 @@
+table,heldout,dev
+geometry,0,0.0
+"geometry: gamma2_h2, by design (N > 128)",60,60.0
+hos,0,0.0
+area,0,0.0
+h2_median,0,0.0
+h2_unpaired,0,0.0
+h2_diff,0,0.0
+h2_flag,9,18.0
+h2_failed_secondary,0,
+h2_fail_by_profile,0,
+cnn_median,0,0.0
+cnn_flag,0,9.0
+residual,0,0.0
+pstar_all_K5,35,23.0
+pstar,0,0.0
+widen_cases,0,0.0
+widen_pooled,0,0.0
+mix50,2,2.0
+raw_nf_wp1,0,0.0
+raw_nf_wp1c,0,0.0
+raw_nf_h2,0,0.0
+raw_nf_cnn,0,0.0
+raw_nf_m7,0,0.0
+raw_nf_mix,0,0.0
