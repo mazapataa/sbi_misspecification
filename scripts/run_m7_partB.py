@@ -29,7 +29,9 @@ Order of operations (nothing below is reordered):
      times and the resolved configs. The verdicts are printed by scripts/m7_partB_verdicts.py.
 Before each step a sentinel (one fixed seed, every cell x summary of the step, in this process and in a spawned worker) checks that
 the base and O1 summaries equal the values computed before the hook existed (src/ = tag m7-dev) bitwise and that every held-out profile differs from base
-(relative difference > SENTINEL_RTOL); a failure is logged to meta.json and stops the run. Every warning of every process is recorded
+(relative difference > SENTINEL_RTOL); a failure is logged to meta.json and stops the run. Every rejection-sampling call follows the
+acceptance rule (user decision 29 Dec): fewer than ACCEPT_MIN x ACCEPT_DRAWS accepted in the first ACCEPT_DRAWS proposals is a
+sampling failure ("posterior outside prior box"); every posterior call's acceptance is logged in meta.json. Every warning of every process is recorded
 (category, message, location, count) in meta.json. Amplitude-free copies are checked and de-duplicated by m7_partB_verdicts.py.
 --scale smoke shrinks every size (code check on the stand-in only; never for the real run).
 """
@@ -56,7 +58,8 @@ import heldout_pixel as HX  # noqa: E402
 SEAL_REL, KS_REL, PIX_REL = "configs/heldout.sha256", "configs/heldout.yaml", "configs/heldout_pixel.yaml"
 PIXEL_PROFILES, KSPACE_PROFILES = list(HX.NAMES), list(HK.NAMES)
 ENV_ROOT, ENV_FAM, ENV_WARN, ENV_FAIL = "MSBI_HELDOUT_ROOT", "MSBI_HELDOUT_FAMILIES", "MSBI_PARTB_WARNLOG", "MSBI_PARTB_FAILLOG"
-ENV_CACHE, ENV_HITS = "MSBI_PARTB_FAILCACHE", "MSBI_PARTB_CACHEHITS"
+ENV_CACHE, ENV_HITS, ENV_ACC = "MSBI_PARTB_FAILCACHE", "MSBI_PARTB_CACHEHITS", "MSBI_PARTB_ACCEPTLOG"
+ACCEPT_DRAWS, ACCEPT_MIN = 1_000_000, 1e-4                             # user decision 29 Dec: < 1e-4 accepted in the first 1e6 proposals = outside the box
 AMPLITUDE_FREE = list(PIXEL_PROFILES)                                   # profiles without an amplitude: m copies must be identical (WP1/WP2/CNN)
 CONFIGS = {  # step -> [(Part A config, held-out config)]
     "h1": [("wp1_lognormal", "wp1_heldout"), ("wp1_controlled", "wp1c_heldout"), ("wp1_physical_q", "wp1pq_heldout")],
@@ -166,14 +169,15 @@ def install(pix_spec, ks_spec=None):
         return isolate_sampling_failures(orig_pmf, ens, S, seed, batch)
 
     simulate._profile, summaries.summarize, simulate.CnnSpec.fn, wp2.posterior_mean_fn = _profile, _summarize, _fn, _posterior_mean_fn
+    install_acceptance_rule()
     _STATE["installed"] = True
 
 
 # ------------------------------------------------------------------------------------------------------------------------------
 # sampling failures (user decision 29 Dec: isolate, count, secondary table). In wp2.run_cell_m4 the posterior means of one profile
 # case (its truth runs, paired direct runs and unpaired direct runs) are computed by functions from wp2.posterior_mean_fn, which seed
-# torch on every call, so one call cannot change another. If rejection sampling accepts no sample for such a call (sbi
-# LowAcceptanceError: the posterior lies outside the prior box), the case is recorded as "posterior outside prior box" and that call
+# torch on every call, so one call cannot change another. If rejection sampling accepts no sample for such a call, or fewer than 100
+# of its first 10^6 proposals (the acceptance rule below; sbi LowAcceptanceError: the posterior lies outside the prior box), the case is recorded as "posterior outside prior box" and that call
 # is recomputed with the flow's raw samples projected onto the box (m7.BoxEnsemble, as in M7 Part A). The verdict script drops
 # every recorded case from the primary tables (counting it) and shows it only in a secondary, exploratory table. A failure on the
 # base-simulator inputs of a cell is not a profile case and is raised as before.
@@ -244,30 +248,40 @@ def isolate_sampling_failures(orig_pmf, ens, S, seed, batch=1000):
     def g(x):
         cache = os.environ.get(ENV_CACHE)
         key = None
-        if cache and _wp2_case(x) is not None:
+        found = _wp2_case(x)
+        if cache and found is not None:
             key = failure_key(x, ens, S, seed, batch)
             hit = Path(cache) / f"{key}.npz"
             if hit.exists():
-                case, call, _ = _wp2_case(x)
+                case, call, _ = found
                 z = np.load(hit)
                 first = json.loads(str(z["record"]))
-                rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=first["message"], cache_hit=key)
+                rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=first["message"],
+                           **{k: first.get(k) for k in ACC_FIELDS}, cache_hit=key)
                 _log_failure(rec)
+                _log_acceptance(found, len(x), [], cache_hit=rec)
                 if os.environ.get(ENV_HITS):
                     with open(os.environ[ENV_HITS], "a") as fh:
                         fh.write(json.dumps(dict(key=key, case=case, call=call, first=dict((k, first[k]) for k in FAIL_ID))) + "\n")
                 return z["means"]
+        _STATE["acc_sub"] = []
         try:
-            return f(x)
+            out = f(x)
+            _log_acceptance(found, len(x), _STATE.pop("acc_sub", []))
+            return out
         except Exception as e:                                     # noqa: BLE001
+            sub = _STATE.pop("acc_sub", [])
+            _log_acceptance(found, len(x), sub)
             if type(e).__name__ != "LowAcceptanceError":
                 raise
-            found = _wp2_case(x)
             if found is None:
                 raise
             case, call, (lo, hi) = found
             from msbi import m7
-            rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=str(e).splitlines()[0][:200])
+            last = sub[-1] if sub else {}
+            rec = dict(case, call=call, n_obs=len(x), reason="posterior outside prior box", message=str(e).splitlines()[0][:200],
+                       rule=last.get("outcome"), acceptance_min=last.get("acc_first_min", last.get("acc_min")),
+                       accepted_min=last.get("accepted_first_min", last.get("accepted_min")), proposals=last.get("proposed"))
             _log_failure(rec)
             means = orig_pmf(m7.BoxEnsemble(ens, lo, hi), S, seed, batch)(x)
             if cache:
@@ -281,6 +295,119 @@ def isolate_sampling_failures(orig_pmf, ens, S, seed, batch=1000):
 
 
 FAIL_ID = ("field", "N", "summary", "theta0_idx", "profile", "amp", "call")
+ACC_FIELDS = ("rule", "acceptance_min", "accepted_min", "proposals")
+
+
+# ------------------------------------------------------------------------------------------------------------------------------
+# acceptance rule (user decision 29 Dec, after opening and before any held-out result was seen; only failure counts had been seen).
+# A posterior call counts as "outside the prior box" when the acceptance in the first ACCEPT_DRAWS = 10^6 proposals of a rejection
+# call is below ACCEPT_MIN = 1e-4 (fewer than 100 accepted) for at least one observation: the posterior mass inside the box is then
+# below 0.01%. sbi.samplers.rejection.accept_reject_sample is wrapped: its accept/reject function is counted (no random numbers are
+# drawn and its result is returned unchanged, so a call that passes is bitwise identical to before); when the proposals first reach
+# 10^6, the accepted count among exactly the first 10^6 is compared with 100, and a call that is not yet complete and below it raises
+# sbi's LowAcceptanceError with the measured acceptance. If an observation has no accepted draw at that point and sbi's own
+# zero-acceptance check stops the call there (max(100 x batch, 10^6) draws, no time limit), sbi raises as before (unchanged). Every
+# rejection call's acceptance goes to MSBI_PARTB_ACCEPTLOG (one line per posterior call) and is aggregated into meta.json.
+# ------------------------------------------------------------------------------------------------------------------------------
+def install_acceptance_rule():
+    from sbi.samplers.rejection import rejection
+    if getattr(rejection.accept_reject_sample, "_partB_rule", False):
+        return
+    import inspect
+    orig = rejection.accept_reject_sample
+    sig = inspect.signature(orig)
+
+    def accept_reject_sample(proposal, accept_reject_fn, num_samples, *args, **kw):
+        import torch
+        st = dict(proposed=0, acc=None, first=None)
+        bound = sig.bind(proposal, accept_reject_fn, num_samples, *args, **kw)
+        bound.apply_defaults()
+        mbs, mst = bound.arguments["max_sampling_batch_size"], bound.arguments["max_sampling_time"]
+        sbi_zero_limit = max(100 * mbs, 1_000_000) if mst is None else None       # sbi's own zero-acceptance stop (unchanged)
+
+        def fn(theta):
+            a = accept_reject_fn(theta)
+            b = a.reshape(a.shape[0], -1)
+            before, n = st["proposed"], b.shape[0]
+            cnt = b.sum(0).to(torch.long)
+            st["acc"] = cnt if st["acc"] is None else st["acc"] + cnt
+            st["proposed"] = before + n
+            if before < ACCEPT_DRAWS <= before + n:
+                first = st["acc"] - cnt + b[:ACCEPT_DRAWS - before].sum(0).to(torch.long)
+                st["first"] = first
+                sbi_stops = sbi_zero_limit is not None and st["proposed"] >= sbi_zero_limit and bool((st["acc"] == 0).any())
+                incomplete = int(st["acc"].min()) < num_samples
+                if incomplete and not sbi_stops and int(first.min()) < ACCEPT_MIN * ACCEPT_DRAWS:
+                    st["outcome"] = "below_1e-4_in_first_1e6"
+                    rate = (first.double() / ACCEPT_DRAWS).tolist()
+                    raise rejection.LowAcceptanceError(
+                        f"Rejection sampling accepted {int(first.min())} of the first {ACCEPT_DRAWS} proposals (acceptance {min(rate):.3g} < "
+                        f"{ACCEPT_MIN:g}) for at least one observation: posterior outside the prior box (Part B rule, user decision 29 Dec).",
+                        acceptance_rate=rate, num_accepted=first.tolist(), num_drawn=ACCEPT_DRAWS, num_samples=num_samples, timed_out=False)
+            return a
+
+        outcome = "ok"
+        try:
+            return orig(proposal, fn, num_samples, *args, **kw)
+        except Exception as e:                                     # noqa: BLE001
+            outcome = st.get("outcome") or ("zero_accepted_sbi" if type(e).__name__ == "LowAcceptanceError" else f"error:{type(e).__name__}")
+            raise
+        finally:
+            acc, prop = st["acc"], st["proposed"]
+            r = dict(outcome=outcome, num_samples=int(num_samples), n_obs=0 if acc is None else int(acc.numel()), proposed=prop)
+            if acc is not None and prop:
+                r.update(accepted_min=int(acc.min()), acc_min=float(acc.min()) / prop)
+            if st["first"] is not None:
+                r.update(accepted_first_min=int(st["first"].min()), acc_first_min=float(st["first"].min()) / ACCEPT_DRAWS)
+            if "acc_sub" in _STATE:
+                _STATE["acc_sub"].append(r)
+            else:
+                _log_acceptance(None, r["n_obs"], [r])
+
+    accept_reject_sample._partB_rule = True
+    accept_reject_sample._orig = orig
+    rejection.accept_reject_sample = accept_reject_sample
+
+
+def _log_acceptance(found, n_obs, sub, cache_hit=None):
+    """One line per posterior call: its case and call (None outside a profile case), the smallest acceptance over its rejection calls
+    (members x row batches), their largest proposal count and the outcome."""
+    if not os.environ.get(ENV_ACC):
+        return
+    case, call = (found[0], found[1]) if found else (None, None)
+    if cache_hit is not None:
+        r = dict(case=case, call=call, n_obs=n_obs, n_rejection_calls=0, outcome="cache_hit", acc_min=cache_hit.get("acceptance_min"),
+                 proposed_max=cache_hit.get("proposals"))
+    else:
+        accs = [s.get("acc_first_min", s.get("acc_min")) for s in sub if s.get("proposed")]
+        bad = [s["outcome"] for s in sub if s["outcome"] != "ok"]
+        r = dict(case=case, call=call, n_obs=n_obs, n_rejection_calls=len(sub), outcome=bad[-1] if bad else "ok",
+                 acc_min=min(accs) if accs else None, proposed_max=max((s["proposed"] for s in sub), default=0))
+    with open(os.environ[ENV_ACC], "a") as fh:
+        fh.write(json.dumps(r) + "\n")
+
+
+def aggregate_acceptance(logfile):
+    """meta.json: the rule, every posterior call (compact rows) and per field x N x summary x profile x call: calls, smallest acceptance,
+    calls with acceptance < 1e-2, outcomes."""
+    p = Path(logfile)
+    recs = [json.loads(l) for l in p.read_text().splitlines() if l.strip()] if p.exists() else []
+    cols = ["field", "N", "summary", "theta0_idx", "profile", "amp", "call", "n_obs", "n_rejection_calls", "acc_min", "proposed_max", "outcome"]
+    rows, by = [], {}
+    for r in recs:
+        c = r["case"] or {}
+        rows.append([c.get("field"), c.get("N"), c.get("summary"), c.get("theta0_idx"), c.get("profile"), c.get("amp"), r["call"] or "non-case",
+                     r["n_obs"], r["n_rejection_calls"], r["acc_min"], r["proposed_max"], r["outcome"]])
+        k = f"{c.get('field')}|{c.get('N')}|{c.get('summary')}|{c.get('profile')}|{r['call'] or 'non-case'}"
+        d = by.setdefault(k, dict(field=c.get("field"), N=c.get("N"), summary=c.get("summary"), profile=c.get("profile"), call=r["call"] or "non-case",
+                                  calls=0, acc_min=None, n_acc_below_1pct=0, outcomes={}))
+        d["calls"] += 1
+        d["outcomes"][r["outcome"]] = d["outcomes"].get(r["outcome"], 0) + 1
+        if r["acc_min"] is not None:
+            d["acc_min"] = r["acc_min"] if d["acc_min"] is None else min(d["acc_min"], r["acc_min"])
+            d["n_acc_below_1pct"] += r["acc_min"] < 1e-2
+    return dict(rule=dict(draws=ACCEPT_DRAWS, min_acceptance=ACCEPT_MIN, decided="2026-12-29 (user)"), n_calls=len(recs),
+                by_cell_profile_call=list(by.values()), columns=cols, calls=rows)
 
 
 def _log_failure(rec):
@@ -308,6 +435,12 @@ def aggregate_failures(logfile):
         d = by.setdefault(k, dict(field=r["field"], N=r["N"], summary=r["summary"], profile=r["profile"], cases=set(), calls=0))
         d["cases"].add((r["theta0_idx"], r["amp"]))
         d["calls"] += 1
+        a = r.get("acceptance_min")
+        if a is not None:
+            d["acceptance_min"] = min(d.get("acceptance_min", a), a)
+            d["acceptance_max"] = max(d.get("acceptance_max", a), a)
+        d.setdefault("rules", {})
+        d["rules"][str(r.get("rule"))] = d["rules"].get(str(r.get("rule")), 0) + 1
     return dict(records=recs, by_cell_profile=[dict(v, cases=len(v["cases"])) for v in by.values()])
 
 
@@ -509,18 +642,21 @@ def main(argv=None):
     d = ROOT / "results" / ("m7partB" + a.suffix) / rid
     (d / "configs").mkdir(parents=True, exist_ok=True)
     wlog, flog, hlog, cdir = d / "warnings.jsonl", d / "sampling_failures.jsonl", d / "cache_hits.jsonl", d / "failure_cache"
-    for x in (wlog, flog, hlog):
+    alog = d / "acceptance.jsonl"
+    for x in (wlog, flog, hlog, alog):
         x.unlink(missing_ok=True)
     if cdir.exists():
         import shutil
         shutil.rmtree(cdir)
     os.environ[ENV_WARN], os.environ[ENV_FAIL], os.environ[ENV_CACHE], os.environ[ENV_HITS] = str(wlog), str(flog), str(cdir), str(hlog)
+    os.environ[ENV_ACC] = str(alog)
     capture_warnings(wlog)
 
     def save():
         meta["warnings"] = aggregate_warnings(wlog)
         meta["sampling_failures"] = aggregate_failures(flog)
         meta["failure_cache_hits"] = aggregate_hits(hlog)
+        meta["acceptance"] = aggregate_acceptance(alog)
         (d / "meta.json").write_text(json.dumps(meta, indent=2))
     for step in a.steps:
         ts = time.time()

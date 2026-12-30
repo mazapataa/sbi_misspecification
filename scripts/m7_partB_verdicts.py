@@ -629,6 +629,12 @@ def main(argv=None):
         print(f"  {w['count']:6d}  {w['category']}: {w['message'][:150]}  [{w['location']}]")
     sf = meta.get("sampling_failures", {})
     print("\nsampling failures (posterior outside prior box) per field x N x summary x profile:", json.dumps(sf.get("by_cell_profile", [])))
+    acc = meta.get("acceptance", {})
+    print(f"\nacceptance of the rejection calls ({acc.get('n_calls', 0)} posterior calls; rule {acc.get('rule')}):")
+    for g in acc.get("by_cell_profile_call", []):
+        if g["profile"] is not None and (g["outcomes"].keys() - {"ok"} or (g["acc_min"] is not None and g["acc_min"] < 1e-2)):
+            print(f"  {g['field']} N={g['N']} {g['summary']} {g['profile']} {g['call']}: calls {g['calls']}, min acceptance {g['acc_min']}, "
+                  f"< 1% in {g['n_acc_below_1pct']}, outcomes {g['outcomes']}")
     if "h2_fail_by_profile" in held and len(held["h2_fail_by_profile"]):
         print(held["h2_fail_by_profile"].to_string(index=False))
     sec = held.get("h2_failed_secondary")

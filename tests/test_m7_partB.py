@@ -42,9 +42,11 @@ def _standin_root(tmp_path, corrupt=None):
 @pytest.fixture
 def hooked():
     """Install the held-out hook for one test and restore the frozen functions afterwards."""
-    saved = (simulate._profile, summaries.summarize, simulate.CnnSpec.fn, dict(P._STATE))
+    from sbi.samplers.rejection import rejection
+    saved = (simulate._profile, summaries.summarize, simulate.CnnSpec.fn, dict(P._STATE), rejection.accept_reject_sample)
     yield
     simulate._profile, summaries.summarize, simulate.CnnSpec.fn = saved[:3]
+    rejection.accept_reject_sample = saved[4]
     P._STATE.clear()
     P._STATE.update(saved[3])
 
@@ -614,3 +616,94 @@ def test_cache_misses_on_other_bytes_or_seed_and_never_stores_a_success(tmp_path
     for _ in range(2):                                                            # successes are never cached: each call samples
         _fake_case_call(P.isolate_sampling_failures(pmf, ok, 10, 9), x)
     assert len(calls) == 12 and len(list((tmp_path / "cache").glob("*.npz"))) == n_cached
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# acceptance rule (user decision 29 Dec): < 1e-4 accepted in the first 10^6 proposals of a rejection call = posterior outside the box
+# ---------------------------------------------------------------------------------------------------------------------------------
+@pytest.fixture
+def rule():
+    """sbi's accept_reject_sample with and without the Part B rule (restored afterwards)."""
+    from sbi.samplers.rejection import rejection
+    saved = rejection.accept_reject_sample
+    orig = getattr(saved, "_orig", saved)
+    rejection.accept_reject_sample = orig
+    P.install_acceptance_rule()
+    yield rejection, orig, rejection.accept_reject_sample
+    rejection.accept_reject_sample = saved
+
+
+def _synthetic(p_accept, n_obs=1):
+    """A synthetic posterior: proposal U(0, 1) per observation, accepted where theta < p (acceptance p exactly in expectation);
+    counts every proposal drawn."""
+    import torch
+    drawn = [0]
+
+    def proposal(sample_shape, condition):
+        drawn[0] += int(sample_shape[0])
+        return torch.rand(int(sample_shape[0]), condition.shape[0], 1)
+
+    def accept(theta):
+        return theta[..., 0] < p_accept
+    return proposal, accept, dict(condition=torch.zeros(n_obs, 1)), drawn
+
+
+def _sample(fn, p_accept, num_samples, seed=3):
+    import torch
+    proposal, accept, kw, drawn = _synthetic(p_accept)
+    torch.manual_seed(seed)
+    out = fn(proposal=proposal, accept_reject_fn=accept, num_samples=num_samples, max_sampling_batch_size=10_000, proposal_sampling_kwargs=kw)
+    return out, drawn[0]
+
+
+def test_rule_acceptance_1e5_fails_at_1e6_draws(rule, tmp_path, monkeypatch):
+    rejection, orig, patched = rule
+    with pytest.raises(rejection.LowAcceptanceError) as e:
+        _sample(patched, 1e-5, 1000)
+    err = e.value
+    assert err.num_drawn == P.ACCEPT_DRAWS and err.num_accepted[0] < 100 and err.acceptance_rate[0] < P.ACCEPT_MIN
+    assert err.acceptance_rate[0] == err.num_accepted[0] / P.ACCEPT_DRAWS and "first 1000000 proposals" in str(err)
+    proposal, accept, kw, drawn = _synthetic(1e-5)                     # stopped in the batch that reaches 10^6 (batch 10,000)
+    with pytest.raises(rejection.LowAcceptanceError):
+        patched(proposal=proposal, accept_reject_fn=accept, num_samples=1000, max_sampling_batch_size=10_000, proposal_sampling_kwargs=kw)
+    assert P.ACCEPT_DRAWS <= drawn[0] < P.ACCEPT_DRAWS + 10_000
+    # through the driver: the failure record carries the measured acceptance, and the posterior call is in the acceptance log
+    monkeypatch.setenv(P.ENV_ACC, str(tmp_path / "acc.jsonl"))
+    P._STATE["failures"] = []
+
+    def pmf(ens, S, seed, batch=1000):
+        def f(x):
+            if type(ens).__name__ == "BoxEnsemble":
+                return np.zeros((len(x), 2))
+            _sample(rejection.accept_reject_sample, 1e-5, 1000)
+        return f
+    _fake_case_call(P.isolate_sampling_failures(pmf, object(), 10, 7), np.zeros((4, 3)))
+    (rec,) = P._STATE["failures"]
+    assert rec["rule"] == "below_1e-4_in_first_1e6" and rec["acceptance_min"] < P.ACCEPT_MIN and rec["proposals"] >= P.ACCEPT_DRAWS
+    acc = P.aggregate_acceptance(tmp_path / "acc.jsonl")
+    assert acc["n_calls"] == 1 and acc["calls"][0][-1] == "below_1e-4_in_first_1e6" and acc["calls"][0][6] == "truth"
+    assert P.aggregate_failures(tmp_path / "none.jsonl")["records"] == []
+
+
+def test_rule_acceptance_1e3_succeeds_bitwise_identical_to_before(rule, tmp_path, monkeypatch):
+    import torch
+    rejection, orig, patched = rule
+    monkeypatch.setenv(P.ENV_ACC, str(tmp_path / "acc.jsonl"))
+    (s0, a0), d0 = _sample(orig, 1e-3, 1500)                         # needs ~1.5e6 draws: the rule is checked at 10^6 and passes
+    (s1, a1), d1 = _sample(patched, 1e-3, 1500)
+    assert d0 == d1 > P.ACCEPT_DRAWS
+    assert torch.equal(s0, s1) and torch.equal(a0, a1) and s1.dtype == s0.dtype
+    r = json.loads((tmp_path / "acc.jsonl").read_text().splitlines()[-1])
+    assert r["outcome"] == "ok" and r["call"] is None and r["acc_min"] > P.ACCEPT_MIN            # logged with its acceptance at 10^6
+
+
+def test_rule_zero_acceptance_is_unchanged(rule):
+    rejection, orig, patched = rule
+    errs = []
+    for fn in (orig, patched):
+        with pytest.raises(rejection.LowAcceptanceError) as e:
+            _sample(fn, 0.0, 1000)
+        errs.append(e.value)
+    a, b = errs
+    assert type(a) is type(b) and str(a) == str(b) and "accepted no sample" in str(b)
+    assert (a.num_drawn, a.num_accepted, a.acceptance_rate, a.timed_out) == (b.num_drawn, b.num_accepted, b.acceptance_rate, b.timed_out)
