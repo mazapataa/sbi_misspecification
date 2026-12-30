@@ -1,0 +1,5 @@
+label,stratum,resid_n_groups,residual,floor,residual_minus_floor,pstar_n_groups,pstar_frac_inside,mix_n_pairs,mix_worst_abs_coverage_error,mix_worst_item
+"EXPLORATORY (post hoc, not a verdict)","[0, 1)",562,0.15027585625648499,0.15981611609458923,-0.009540259838104248,0,,22480,0.008538089286444506,c68 error at pi=1
+"EXPLORATORY (post hoc, not a verdict)","[1, 2)",145,0.23474085330963135,0.15981611609458923,0.07492473721504211,27,1.0,5800,0.014026951058201065,c95 error at pi=1
+"EXPLORATORY (post hoc, not a verdict)","[2, 5)",119,0.4012407660484314,0.15981611609458923,0.24142464995384216,22,1.0,5160,0.13239264455782296,c68 error at pi=1
+"EXPLORATORY (post hoc, not a verdict)","[5, inf)",74,0.8526269197463989,0.15981611609458923,0.6928107738494873,21,0.5238095238095238,6560,0.13992929292929301,c95 error at pi=1

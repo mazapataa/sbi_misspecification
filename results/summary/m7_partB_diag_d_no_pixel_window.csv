@@ -1,0 +1,4 @@
+label,row,statistic,rule_would_give
+"EXPLORATORY (post hoc, not a verdict); pixel_window removed",Remedy: template-corrected bias removal,"residual 0.225 vs floor 0.160 + 0.05 (n = 446); margin +0.065 [-0.006, +0.102]",FAIL
+"EXPLORATORY (post hoc, not a verdict); pixel_window removed",Remedy: harm/gain symmetry,"40 of 40 groups in [0.4, 0.6]; min 0.447, median 0.518, max 0.556",PASS
+"EXPLORATORY (post hoc, not a verdict); pixel_window removed",Remedy: equal-weight mixture (p = 0.5),"max |coverage error| 0.0333; max-loss none 1.036, corr 1.043, mix 0.891; difference -0.145",FAIL

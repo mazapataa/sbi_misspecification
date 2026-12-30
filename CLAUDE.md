@@ -269,6 +269,24 @@ All of these come from `reference/toy_checks_rq1_rq2_rq3.py`.
 - **Remedy: equal-weight mixture (p = 0.5)**: dev *PASS* | held-out *FAIL*. Held-out value: max |coverage error| 0.0477; max-loss none 1.987, corr 1.876, mix 1.328; difference -0.549. (Dev value: max |coverage error| 0.0051; max-loss none 1.042, corr 1.039, mix 0.880; difference -0.160.)
 - Secondary table (EXPLORATORY, box projection, not in any verdict): `results/summary/m7_partB_secondary_failed_cases.csv` (2 failed cases per cell; none included at 3σ or 4σ; median ‖b_true‖ 9.0σ at N = 64 and 19.8σ at N = 128).
 
+**§3k Part B diagnostics: EXPLORATORY, post hoc, not verdicts (30 Dec 2026; `scripts/diagnostics/m7_partB_diagnostics.py`, tables `results/summary/m7_partB_diag_*.csv`, every row labelled EXPLORATORY).** Read from the saved outputs only; no re-run, no simulation, no rule or threshold change. The script first recomputes the full-data residual (0.2783, n = 546), p* (60 of 70) and mixture (0.0477) statistics and asserts that they equal the confirmatory values. None of the numbers below changes a verdict.
+- *(a) Per held-out profile.*
+  - Residual against the floor 0.160 (groups with uncorrected bias ≥ 0.5σ): H-osc 0.224 (n = 66), H-lowk 0.197 (32), H-floor 0.186 (152), pixel_window 0.665 (100), sparse_artifacts 0.272 (196).
+  - p* (groups with gain ≥ 0.3σ, K = 5): H-osc 4 of 4 in [0.4, 0.6], H-lowk no group, H-floor 16 of 16, pixel_window 20 of 30 (min 0.367, median 0.470), sparse_artifacts 20 of 20. All 10 groups outside the band are pixel_window.
+  - Mixture: the largest |coverage error| over π and level is H-osc 0.005, H-lowk 0.007, H-floor 0.006, pixel_window 0.129 and sparse_artifacts 0.122, both of the last two at π = 1. The k-space profiles stay within 0.01 at every π.
+- *(b) By uncorrected bias norm* ([0, 1), [1, 2), [2, 5), ≥ 5σ).
+  - Residual: 0.150, 0.235, 0.401, 0.853 (n = 562, 145, 119, 74 groups).
+  - Fraction of p* in [0.4, 0.6]: no group, 1.00, 1.00, 0.52.
+  - Worst mixture |coverage error|: 0.009, 0.014, 0.132, 0.140.
+  - The residual and p* rows use the 900 D1 groups included at 3σ. The mixture row (as registered) uses all 1,000 D1 groups, so its pairs are stratified by the bias norms of all groups.
+- *(c) Leakage per profile: not computable from the saved outputs.* `run_m7_dev.py` and `run_m7_mixture.py` (src/ frozen) do not save the leakage fraction of the box-projected samples. The only trace is sbi's warning, raised per sampling call only when more than 5% of the samples fall outside the box, and stored without profile or step: 2,222 such calls, mean 33% and median 24% outside, 152 calls at ≥ 99%. A per-profile figure needs a re-run, which was not done.
+- *(d) The three failing rows without pixel_window (the output carries the EXPLORATORY label).*
+  - Template-corrected: residual 0.225 against 0.160 + 0.05 (n = 446), margin +0.065 [−0.006, +0.102]; the rule would still give FAIL.
+  - Harm/gain symmetry: 40 of 40 groups in [0.4, 0.6] (min 0.447, median 0.518, max 0.556); the rule would give PASS.
+  - Mixture: max |coverage error| 0.0333; max-loss none 1.036, corrected 1.043, mixture 0.891 (difference −0.145); the rule would still give FAIL, because 0.0333 > 0.03 (sparse_artifacts remains).
+- *(e) H1 γ² upper limit per profile × field × summary × N* (`m7_partB_diag_e_h1_gamma2.csv`): every cell is far below 130. The largest is H-osc ℓ1, 11.2–22.4. Next come H-osc lognormal PS (up to 4.86) and H-osc Gaussian PS (1.1–1.3), then sparse_artifacts lognormal peaks (0.77–1.56). Every other profile stays ≤ 0.75.
+- *(f) CNN flag.* All 7 genuine first-order failures are H-floor (θ0 #2–#4, m = 1.5 and 2; 6 on MPS seed 0 and 1 on seed 1), with 2 of the 7 flagged at every K. Hit rate 2/7 = 0.29, Wilson 95% interval [0.08, 0.64]. There are 0 false alarms among 315 included cases. No pixel_window CNN case is included at 3σ (θ†_n ≈ 3.11, outside the box).
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
