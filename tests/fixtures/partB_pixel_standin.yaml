@@ -1,0 +1,19 @@
+# SYNTHETIC STAND-IN for the Part B driver tests: the structure, names and text of the transcription in scripts/heldout_pixel.py with OTHER NUMBERS.
+# It is not the sealed file and is never compared with it. The driver accepts it only at a root other than the repository's.
+families:
+  pixel_window:
+    operation: gaussian_smoothing
+    sigma_pixels: 0.5
+  sparse_artifacts:
+    fraction_of_pixels: 0.002
+    value_field_std: 2.0
+    seed: 7
+interpretation:
+  pixel_window:
+  - boundary: periodic (the fields are periodic); applied to the whole field before any summary
+  - implementation: multiplication by exp(-sigma_pixels^2 * |k_pix|^2 / 2) in Fourier space, k_pix in rad/pixel
+  sparse_artifacts:
+  - n_pixels: round(fraction_of_pixels * N^2), distinct positions drawn uniformly without replacement
+  - positions: drawn independently for each map from numpy.random.default_rng([seed, N, map_index])
+  - set_to: the pixel value is replaced (not added to) by mean + 5 * std, where mean and std (ddof = 0) are those of that map's pixels, both computed before any artifact is inserted (this matters for lognormal
+      fields, whose mean is 1)

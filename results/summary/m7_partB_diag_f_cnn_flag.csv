@@ -1,0 +1,22 @@
+label,K,profile,n_cases,genuine_failures,hits,false_alarms,hit_rate,wilson_lo,wilson_hi
+"EXPLORATORY (post hoc, not a verdict)",1,H-osc,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",1,H-lowk,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",1,H-floor,75,7,2,0,,,
+"EXPLORATORY (post hoc, not a verdict)",1,pixel_window,0,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",1,sparse_artifacts,15,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",1,O1,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",1,all,315,7,2,0,0.2857142857142857,0.08221892324928332,0.6410655504689458
+"EXPLORATORY (post hoc, not a verdict)",5,H-osc,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",5,H-lowk,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",5,H-floor,75,7,2,0,,,
+"EXPLORATORY (post hoc, not a verdict)",5,pixel_window,0,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",5,sparse_artifacts,15,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",5,O1,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",5,all,315,7,2,0,0.2857142857142857,0.08221892324928332,0.6410655504689458
+"EXPLORATORY (post hoc, not a verdict)",25,H-osc,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",25,H-lowk,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",25,H-floor,75,7,2,0,,,
+"EXPLORATORY (post hoc, not a verdict)",25,pixel_window,0,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",25,sparse_artifacts,15,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",25,O1,75,0,0,0,,,
+"EXPLORATORY (post hoc, not a verdict)",25,all,315,7,2,0,0.2857142857142857,0.08221892324928332,0.6410655504689458

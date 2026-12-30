@@ -1,0 +1,4 @@
+min_bias_none,n_groups,median_residual_over_initial,frac_ratio_le_0p25,median_residual_bias_norm,median_initial_bias_norm
+0.5,537,0.151,0.6816,0.1838,1.0624
+1.0,292,0.0917,0.8938,0.172,1.779
+2.0,129,0.0588,1.0,0.1701,2.7521

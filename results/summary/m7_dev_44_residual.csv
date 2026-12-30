@@ -1,0 +1,4 @@
+min_initial_bias,n_groups,residual,res_lo,res_hi,floor,floor_lo,floor_hi,margin,margin_lo,margin_hi,pass_le_0p05,upper_limit_pass
+0.5,537,0.1838,0.1667,0.2076,0.1598,0.1299,0.2264,0.024,-0.0451,0.0611,True,False
+1.0,292,0.172,0.1538,0.1905,0.1598,0.1299,0.2307,0.0122,-0.0623,0.048,True,True
+2.0,129,0.1701,0.146,0.1885,0.1598,0.1299,0.2307,0.0103,-0.0645,0.0466,True,True

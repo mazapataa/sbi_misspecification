@@ -1,0 +1,8 @@
+step,ok,cells,profiles,values_checked_in_process,values_checked_in_worker
+h1:wp1_heldout,True,8,pixel_window sparse_artifacts H-osc H-lowk H-floor,168,168
+h1:wp1c_heldout,True,8,pixel_window sparse_artifacts H-osc H-lowk H-floor,168,168
+h1:wp1pq_heldout,True,8,pixel_window sparse_artifacts H-osc H-lowk H-floor,168,168
+h2:wp2_influence_heldout,True,4,pixel_window sparse_artifacts H-osc H-lowk H-floor,84,84
+cnn:wp2_influence_heldout,True,1,pixel_window sparse_artifacts H-osc H-lowk H-floor,7,7
+m7:m7_dev_heldout,True,8,pixel_window sparse_artifacts H-osc H-lowk H-floor,56,56
+mix:m7_dev_heldout,True,8,pixel_window sparse_artifacts H-osc H-lowk H-floor,56,56

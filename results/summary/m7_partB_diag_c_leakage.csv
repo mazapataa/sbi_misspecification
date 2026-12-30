@@ -1,0 +1,2 @@
+label,profile,warned_calls,mean_pct_over_warned_calls,median_pct_over_warned_calls,calls_at_least_99pct,note
+"EXPLORATORY (post hoc, not a verdict)",all (no per-profile record),2222,33.40990099009901,24.4,152,per-profile leakage not saved; warnings only for calls with > 5% outside; computing it needs a re-run (not done)

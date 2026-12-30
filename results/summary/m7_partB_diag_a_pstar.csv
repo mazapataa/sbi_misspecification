@@ -1,0 +1,6 @@
+label,profile,n_groups,n_inside,n_outside,frac_inside,pstar_min,pstar_median,pstar_max,pass_rule
+"EXPLORATORY (post hoc, not a verdict)",H-osc,4,4,0,1.0,0.5050955085280268,0.5137630745944557,0.5361730363244858,True
+"EXPLORATORY (post hoc, not a verdict)",H-lowk,0,0,0,,,,,False
+"EXPLORATORY (post hoc, not a verdict)",H-floor,16,16,0,1.0,0.4474934588633715,0.49603454233255545,0.5283135984131087,True
+"EXPLORATORY (post hoc, not a verdict)",pixel_window,30,20,10,0.6666666666666666,0.36745353512304396,0.46980592951534916,0.4886386730349801,False
+"EXPLORATORY (post hoc, not a verdict)",sparse_artifacts,20,20,0,1.0,0.49279178582935806,0.5437166597517145,0.5557336408647144,True

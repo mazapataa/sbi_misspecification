@@ -1,0 +1,9 @@
+field,N,summary,lam_at_1,amplitude_for_power_0p5
+gaussian,64,ps,0.026,20.784
+gaussian,64,l1,0.026,13.865
+gaussian,128,ps,0.132,9.384
+gaussian,128,l1,0.103,6.76
+lognormal,64,ps,0.012,37.61
+lognormal,64,l1,0.021,15.411
+lognormal,128,ps,0.045,21.349
+lognormal,128,l1,0.083,7.75

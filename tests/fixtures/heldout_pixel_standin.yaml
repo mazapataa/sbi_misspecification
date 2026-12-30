@@ -1,0 +1,5 @@
+# SYNTHETIC STAND-IN with the loader's schema (heldout_pixel/1). It is NOT the sealed file and its values were written from PLAN.md's description.
+schema: heldout_pixel/1
+operators:
+  - {type: gaussian_window, sigma_px: 0.75}
+  - {type: artifacts, fraction: 0.005, amplitude_sd: 5.0}

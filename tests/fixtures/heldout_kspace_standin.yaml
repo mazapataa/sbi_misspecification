@@ -1,0 +1,4 @@
+# SYNTHETIC STAND-IN with the loader's k-space schema (heldout_kspace/1). It is NOT the sealed file; the family name is invented.
+schema: heldout_kspace/1
+families:
+  - {name: KS1}

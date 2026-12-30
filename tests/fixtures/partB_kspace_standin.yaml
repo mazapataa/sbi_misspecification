@@ -1,0 +1,28 @@
+# SYNTHETIC STAND-IN for the Part B driver tests: the structure, names and text of the transcription in scripts/heldout_kspace.py with OTHER NUMBERS.
+# It is not the sealed file and is never compared with it. The driver accepts it only at a root other than the repository's.
+amplitude_multipliers:
+- 0.5
+- 2.0
+profiles:
+  H-osc:
+    description: zero-mean log-periodic wiggle (BAO-like)
+    formula: ln(1 + a * sin(2*pi*ln(k)/P_osc + phi))
+    base_amplitude:
+      a: 0.03
+    constants:
+      P_osc: 3.0
+      phi: 0.5
+  H-lowk:
+    description: large-scale suppression (finite-box-like); opposite end of k from S1-S4
+    formula: ln(1 - a * (1 - S2(k, kb, p)))   with S2(k, kb, p) = x/(1+x), x = (k/kb)^p
+    base_amplitude:
+      a: 0.2
+    constants:
+      kb: 0.5
+      p: 3
+  H-floor:
+    description: additive white-noise floor (misspecified noise level); high-k enhancement
+    formula: ln(1 + c * k^2)   i.e. P* = P_theta0 + c, since P_theta0 = k^-2 at theta0 = (0, 2)
+    base_amplitude:
+      c: 0.02
+    constants: {}

@@ -1,0 +1,3 @@
+field,N,summary,profile,cases,calls,acceptance_min,acceptance_max,rules
+gaussian,64,ps,pixel_window,10,30,0.0,1.7e-05,"{""zero_accepted_sbi"": 15, ""below_1e-4_in_first_1e6"": 15}"
+gaussian,128,ps,pixel_window,10,30,0.0,0.0,"{""zero_accepted_sbi"": 30}"
