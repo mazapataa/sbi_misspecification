@@ -389,6 +389,12 @@ Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 
 - Amplitude-free copies: none of the four operators is amplitude-free (every strength is a distinct condition), so no collapse is needed.
 - Template seeds: group g of a (field, N, summary) job uses tag 9000 + g, g = 5 × (unit index in the job's full unit list) + theta0 index + 1.
 
+**Dev dry run of the driver (code check, labelled dev; 30 Dec 2026; phase 1 committed at 04d6714 before phase 2).** Stage-2 DEV operators (Kb, Ks, Pc, Pt; 112 units). Phase 1: 147 s, 0 NaN in D, 22 units without population groups. Phase 2: 1,418 s; 560 groups, 98 excluded at 3σ, population 389, 8 above 10σ; 0 non-finite; phase-1/phase-2 unit median bias equal to 1.8e-15. Point estimates [90% cluster interval]:
+- C1 0.0001 [−0.002, 0.011] PASS; C2 0.792 [0.648, 0.793] PASS; C3 −0.009 [−0.026, 0.006] PASS; C4 0.097 [0.045, 0.132] PASS; C5a 0.034 [0.013, 0.080] PASS; C5b 0.0005 [0.0005, 0.018] PASS; C6 0.006 [0.003, 0.015] PASS. High-D mixture 0.088 (reported); middle-D one-step 0.032, iterated −0.007 (reported). Secondary Spearman 0.91 (51 units).
+- Not converged: 2,276 of 22,400 D1 observations (all Pt, as in stage 2). Projected mass: uncorrected mean 0.070 (max 1.0, the excluded edge groups), iterated mean 0.0001 (max 0.25).
+- Tables `results/summary/m7b_dev_phase1.csv`, `m7b_dev_phase2_{claims,units,above10}.csv`. These are dev numbers on the operators the rules were tuned on; they check the code, not the claims.
+- Commits: stage 4 registration, seal and driver 04d6714; dry run (hash in the next line once committed).
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.

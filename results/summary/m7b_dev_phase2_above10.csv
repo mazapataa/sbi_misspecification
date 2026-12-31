@@ -1,0 +1,7 @@
+label,field,N,summary,operator,strength,n_groups,median_bias,one,iter,oracle,floor
+dev (dry run of the M7b held-out driver; code check); descriptive (bias > 10 sigma),gaussian,64,ps,Pc,2.0,1,10.16838964236931,0.032583397423647,0.05211247785600785,0.05205035486245091,0.15420001121983243
+dev (dry run of the M7b held-out driver; code check); descriptive (bias > 10 sigma),gaussian,128,l1,Pc,4.0,1,18.846417942656647,4.839997318391447,0.10064250322470973,0.10918615207672498,0.13196961975757446
+dev (dry run of the M7b held-out driver; code check); descriptive (bias > 10 sigma),gaussian,128,ps,Pc,2.0,3,18.436080457502865,0.13892968163987893,0.1906590359595668,0.19034560069149747,0.18489862806171917
+dev (dry run of the M7b held-out driver; code check); descriptive (bias > 10 sigma),lognormal,128,l1,Pc,4.0,1,16.607568864864568,4.07245956137572,0.20335417268299122,0.21759386097148956,0.15072153914022782
+dev (dry run of the M7b held-out driver; code check); descriptive (bias > 10 sigma),lognormal,128,l1,Pt,2.0,1,10.14213637051438,5.044628053488772,0.6905021236366877,0.12740692193272965,0.14133768058440635
+dev (dry run of the M7b held-out driver; code check); descriptive (bias > 10 sigma),lognormal,128,ps,Pc,2.0,1,10.293255545441937,0.2718676042850282,0.27893146010906394,0.27897564200914166,0.34117263091334044
