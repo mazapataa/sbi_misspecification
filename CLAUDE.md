@@ -397,6 +397,25 @@ Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 
 - Tables `results/summary/m7b_dev_phase1.csv`, `m7b_dev_phase2_{claims,units,above10}.csv`. These are dev numbers on the operators the rules were tuned on; they check the code, not the claims.
 - Commits: stage 4 registration, seal and driver 04d6714; dry run 0c817bb.
 
+**M7b confirmatory record (held-out; 31 Dec 2026; written before any diagnostic).** Opened 2026-12-31T01:59:36Z at HEAD 2bde268 (opening commit a55080c); phase 1 committed at daf6ae5 before phase 2. Phase 1 137 s; phase 2 1,647 s. Tables `results/summary/m7b_heldout_phase1.csv`, `m7b_heldout_phase2_{claims,units,above10}.csv`.
+- *Classes (phase 1, D_max; 112 units).* k-space: low 20, middle 18, high 26. Pixel: low 12, middle 0, high 36. Units without P (no population group: all groups outside 3σ or above 10σ, or all biases < 0.5σ): 30 (HPb 18: all 12 low-D PS units and 6 high-D ℓ1 units; HPm 7; HKm 4; HKt 1). Empty corners: pixel × middle (no unit) and pixel × low with P (no unit with a population group). High-D with P ≤ 0.1: k-space 18, pixel 14. P > 0.1: 13 units (HKm 4, HPm 9).
+- *Claims, verbatim from `m7b_heldout_phase2_claims.csv` (point estimate decides; 90% cluster-bootstrap interval):*
+  - C1 low-D control: pooled one-step excess, low-D units: rule <= 0.05; statistic 0.0003; 90% interval [0.0012, 0.0202]; verdict PASS
+  - C2 mechanism: pooled one-step excess, high-D units, bias >= 2 sigma: rule > 0.05; statistic 0.4751; 90% interval [0.4377, 0.5650]; verdict PASS
+  - C3 remedy: pooled iterated excess, high-D units with P <= 0.1: rule <= 0.05; statistic 0.0087; 90% interval [-0.0050, 0.0273]; verdict PASS
+  - C4 limit: pooled (iterated - oracle), units with P > 0.1: rule > 0.05; statistic 0.0642; 90% interval [0.0485, 0.1149]; verdict PASS
+  - C5a domain: |k - pixel| pooled iterated excess, high-D P <= 0.1: rule <= 0.05; statistic 0.0056; 90% interval [0.0039, 0.0732]; verdict PASS
+  - C5b domain: |k - pixel| pooled one-step excess, low-D: rule <= 0.05; statistic nan; 90% interval [nan, nan]; verdict UNDEFINED
+  - C6 mixture: max |coverage error|, low-D units: rule <= 0.03; statistic 0.0144; 90% interval [0.0072, 0.0339]; verdict PASS
+  - C6 mixture, high-D units (reported, not judged): rule -; statistic 0.1046; 90% interval [0.0992, 0.1132]; verdict reported
+  - C5 components: high-D P <= 0.1 iterated excess k 0.0064 [-0.0157, 0.0161], pixel 0.0120 [0.0018, 0.0675]; low-D one-step excess k 0.0003 [0.0012, 0.0202], pixel nan (empty corner).
+  - Secondary: Spearman(one-step excess, D_max x bias), units with D_max > 0.03: rule expected >= 0.5 (not a verdict); statistic 0.8160; n = 63
+- *Middle-D (reported, not judged):* pooled one-step excess 0.0221 [-0.0071, 0.0341]; pooled iterated excess 0.0063 [-0.0066, 0.0175].
+- *Above 10σ (descriptive; 11 groups in 6 units; median bias / one-step / iterated / oracle / floor):* HPb Gaussian 128 ℓ1 s = 2 (3 groups) 13.68 / 2.750 / 0.129 / 0.123 / 0.139; HPb Gaussian 128 PS s = 1 (1) 28.64 / 0.507 / 0.381 / 0.379 / 0.195; HPb lognormal 128 ℓ1 s = 2 (3) 12.47 / 2.424 / 0.223 / 0.231 / 0.135; HPm lognormal 128 ℓ1 t = 2.5 (2) 12.44 / 8.572 / 3.211 / 0.108 / 0.141; HPm lognormal 128 ℓ1 t = 3 (1) 11.25 / 7.614 / 2.931 / 0.202 / 0.141; HPb lognormal 128 PS s = 1 (1) 14.40 / 0.505 / 0.461 / 0.460 / 0.341.
+- *Counts.* Population 338 groups; 130 of 560 excluded at 3σ; 11 above 10σ. Non-finite values 0 (no unit isolated); NaN among the claim statistics: 1 (C5b, empty corner). Not converged: 2,421 of 22,400 D1 observations (HPm 2,156, HPb 172, HKm 93, HKt 0); iterations (D1) 299 / 11,418 / 5,668 / 1,688 / 3,327 after 1–5 corrections. Phase-1/phase-2 unit median bias equal to 4.4e-16. Projected mass (D1, mean): uncorrected 0.119 (HPb 0.527, HPm 0.030, k-space 0.0001), iterated 0.0002 (max 0.853). Sentinel (run after phase 2, not a rule): base simulator bitwise equal to M7's `m7.summaries_at` in all 8 cells. Warnings: 611 UserWarning lines (603 sbi "x% of samples drawn with reject_outside_prior=False lie outside the prior support", 8 "Capping max_sampling_batch_size"); none other.
+- *Note on the intervals (no change to any verdict):* the percentile intervals of C1 and the C5 low-D k component do not contain their point estimates (0.0003 against [0.0012, 0.0202]); the resampled group-mean norms are biased upward under resampling (norm of a noisy mean), which shifts a near-zero median excess upward. The point estimate decides, as registered.
+- Commits: opening a55080c; phase 1 daf6ae5; record (hash in the next line once committed).
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
