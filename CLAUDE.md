@@ -352,7 +352,7 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - D_max^20 × bias ≤ 0.1 in all 13 cells (it predicts success), but 7 of 13 cells fail floor + 0.05: **D_max^t × bias does not predict the outcome at large t.** INFERRED: the iteration converges to a fixed point that is not θ_true where the operator's summary effect is strongly nonlinear in θ (Pt lognormal); the linear contraction picture holds only for the first 2–4 corrections.
 - *(c) EXPLORATORY: edge check* (`m7b_s3c_edge.csv`). Held-out pixel_window PS ≥ 5σ: 10 groups, all θ0 #4 at N = 128 (5 amplitudes × 2 fields). The true θ is 15.6σ (Gaussian) and 8.4σ (lognormal) from the nearest edge (ln A), the oracle-corrected mean 15.4σ and 8.0σ, the uncorrected mean 3.4σ and 4.2σ (n edge); oracle excess over the cell floor 0.15–0.18 and 0.10–0.13. Dev Pc PS ≥ 10σ: 23 groups (5 included at 3σ); every excluded group has its uncorrected mean on the n edge (0.000σ), but the oracle mean is 4.7–18σ from the edge and the oracle excess ranges −0.30 to +0.38 with no edge relation (Spearman of edge distance against excess 0.31, p = 0.15). Projected or leaked mass is not stored (M7 and stage 2). INFERRED: the leftover excess is not tied to the box edge for the oracle-corrected posterior; with box projection excluded as the main cause (to the extent the means show it), NPE error at the corrected input remains the candidate.
 - NaN: 0 everywhere (units table, Pt per-observation errors and group residuals, edge distances).
-- Commits: stage 3 (hash in the next line once committed).
+- Commits: stage 3 fc2ba59.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
