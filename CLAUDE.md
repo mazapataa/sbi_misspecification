@@ -393,7 +393,7 @@ Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 
 - C1 0.0001 [−0.002, 0.011] PASS; C2 0.792 [0.648, 0.793] PASS; C3 −0.009 [−0.026, 0.006] PASS; C4 0.097 [0.045, 0.132] PASS; C5a 0.034 [0.013, 0.080] PASS; C5b 0.0005 [0.0005, 0.018] PASS; C6 0.006 [0.003, 0.015] PASS. High-D mixture 0.088 (reported); middle-D one-step 0.032, iterated −0.007 (reported). Secondary Spearman 0.91 (51 units).
 - Not converged: 2,276 of 22,400 D1 observations (all Pt, as in stage 2). Projected mass: uncorrected mean 0.070 (max 1.0, the excluded edge groups), iterated mean 0.0001 (max 0.25).
 - Tables `results/summary/m7b_dev_phase1.csv`, `m7b_dev_phase2_{claims,units,above10}.csv`. These are dev numbers on the operators the rules were tuned on; they check the code, not the claims.
-- Commits: stage 4 registration, seal and driver 04d6714; dry run (hash in the next line once committed).
+- Commits: stage 4 registration, seal and driver 04d6714; dry run 0c817bb.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
