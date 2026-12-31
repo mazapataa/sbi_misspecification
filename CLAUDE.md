@@ -342,6 +342,18 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - NaN: 0 in per-observation errors and in group residuals.
 - Commits: stage 2 be19b57.
 
+**Stage 3 (validity limits on dev; 30 Dec 2026).** Dev only, except (c) (EXPLORATORY, read-only). No held-out file, no seal, no registration text. Scripts `scripts/m7b_s3ac.py` (a, c; read-only on saved outputs) and `scripts/m7b_s3b_pt_T20.py` (b).
+- *(a) Per-unit predictor P = D_max^5 × median bias (dev)* (`m7b_s3a_units.csv`, `figures/m7b_s3a_P.png`). 85 units, 67 with population groups (18 have every group excluded at 3σ or all biases < 0.5σ).
+  - Spearman(P, iterated − oracle) = 0.000 (p = 1.0, n = 67): the 44 low-D units sit at P ≈ 0 with iterated − oracle within ±0.005 (noise), so the rank correlation over all units is void. Within the 23 high-D units: ρ = 0.61 (p = 0.002; secondary).
+  - Separation of "iterated ≤ cell floor + 0.05" by P ≤ 0.1: P ≤ 0.1: 51 meet, 10 fail; P > 0.1: 2 meet, 4 fail. All 10 failures with P ≤ 0.1 also fail with the oracle (8 have 1–3 groups; INFERRED: floor noise or NPE, not θ_ref). Secondary, the θ_ref part only (iterated − oracle ≤ 0.05): P ≤ 0.1: 59 / 2; P > 0.1: 2 / 4.
+- *(b) Pt, up to 20 corrections (dev)* (`m7b_s3b_pt_T20.csv`; 195 s). Same template tags, start = the saved stage-2 `none` means, saved oracle; posterior draws on a smaller array (same seed), so t = 5 differs from stage 2 by Monte Carlo only (per observation median 0.039σ, max 0.58σ).
+  - Non-convergence: 79 of 4,400 at 20 (stage 2 at 5: 2,277); iteration counts spread over 2–20 (96 stopped at 20).
+  - More iterations do not help: population residual iterated(5) 0.207 → iterated(20) 0.255 against oracle 0.154 (floor 0.154). The median group error falls to 0.201 at t = 5 and then rises to 0.255. Gaussian Pt cells stay within 0.05 of the oracle; lognormal Pt cells drift away (lognormal 128 PS: 0.69–0.79 against oracle 0.18–0.24).
+  - D_max^20 × bias ≤ 0.1 in all 13 cells (it predicts success), but 7 of 13 cells fail floor + 0.05: **D_max^t × bias does not predict the outcome at large t.** INFERRED: the iteration converges to a fixed point that is not θ_true where the operator's summary effect is strongly nonlinear in θ (Pt lognormal); the linear contraction picture holds only for the first 2–4 corrections.
+- *(c) EXPLORATORY: edge check* (`m7b_s3c_edge.csv`). Held-out pixel_window PS ≥ 5σ: 10 groups, all θ0 #4 at N = 128 (5 amplitudes × 2 fields). The true θ is 15.6σ (Gaussian) and 8.4σ (lognormal) from the nearest edge (ln A), the oracle-corrected mean 15.4σ and 8.0σ, the uncorrected mean 3.4σ and 4.2σ (n edge); oracle excess over the cell floor 0.15–0.18 and 0.10–0.13. Dev Pc PS ≥ 10σ: 23 groups (5 included at 3σ); every excluded group has its uncorrected mean on the n edge (0.000σ), but the oracle mean is 4.7–18σ from the edge and the oracle excess ranges −0.30 to +0.38 with no edge relation (Spearman of edge distance against excess 0.31, p = 0.15). Projected or leaked mass is not stored (M7 and stage 2). INFERRED: the leftover excess is not tied to the box edge for the oracle-corrected posterior; with box projection excluded as the main cause (to the extent the means show it), NPE error at the corrected input remains the candidate.
+- NaN: 0 everywhere (units table, Pt per-observation errors and group residuals, edge distances).
+- Commits: stage 3 (hash in the next line once committed).
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
