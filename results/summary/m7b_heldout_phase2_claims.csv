@@ -1,0 +1,16 @@
+label,claim,rule,stat,verdict,ci90_lo,ci90_hi,n,n_groups_population
+M7b confirmatory (held-out),"C1 low-D control: pooled one-step excess, low-D units",<= 0.05,0.00030156344250661937,PASS,0.0012376852939237556,0.020194516511979652,,338
+M7b confirmatory (held-out),"C2 mechanism: pooled one-step excess, high-D units, bias >= 2 sigma",> 0.05,0.47509630538816333,PASS,0.4377398443014446,0.5650306692327082,,338
+M7b confirmatory (held-out),"C3 remedy: pooled iterated excess, high-D units with P <= 0.1",<= 0.05,0.008680971304228388,PASS,-0.004996955777830058,0.027346270045533298,,338
+M7b confirmatory (held-out),"C4 limit: pooled (iterated - oracle), units with P > 0.1",> 0.05,0.06419500345259341,PASS,0.048542990810075605,0.11494802260151453,,338
+M7b confirmatory (held-out),"C5a domain: |k - pixel| pooled iterated excess, high-D P <= 0.1",<= 0.05,0.0055906313330728805,PASS,0.0038602692560153287,0.07322722569343765,,338
+M7b confirmatory (held-out),"C5b domain: |k - pixel| pooled one-step excess, low-D",<= 0.05,,UNDEFINED,,,,338
+M7b confirmatory (held-out),"C6 mixture: max |coverage error|, low-D units",<= 0.03,0.014375000000000027,PASS,0.0072051772763900065,0.033873239436619795,,338
+M7b confirmatory (held-out),"C6 mixture, high-D units (reported, not judged)",-,0.10460526315789465,reported,0.09922975708502024,0.11320744243421059,,338
+M7b confirmatory (held-out),"middle-D: pooled one-step excess (reported, not judged)",-,0.022095013385562787,reported,-0.0071222362668839296,0.03412353389237019,,338
+M7b confirmatory (held-out),"middle-D: pooled iterated excess (reported, not judged)",-,0.006252906983540682,reported,-0.006552652313228262,0.017478706413925137,,338
+M7b confirmatory (held-out),C5 component C5_hiP_k,-,0.006426768531379606,component,-0.01571108419823333,0.01606425669810484,,338
+M7b confirmatory (held-out),C5 component C5_hiP_pix,-,0.012017399864452487,component,0.0017784342036869748,0.06750854444522089,,338
+M7b confirmatory (held-out),C5 component C5_low_k,-,0.00030156344250661937,component,0.0012376852939237556,0.020194516511979652,,338
+M7b confirmatory (held-out),C5 component C5_low_pix,-,,component,,,,338
+M7b confirmatory (held-out),"Secondary: Spearman(one-step excess, D_max x bias), units with D_max > 0.03",expected >= 0.5 (not a verdict),0.8160042242703535,secondary,,,63.0,338

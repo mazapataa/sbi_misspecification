@@ -1,0 +1,101 @@
+label,profile,summary,field,stratum,n,residual_post,residual_true,post_minus_true,floor,median_uncorrected_bias
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,gaussian,<1 (from 0.5),12,0.15012213587760925,0.16399061679840088,-0.013868480920791626,0.15981611609458923,0.6894038915634155
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,gaussian,1-2,15,0.1685902178287506,0.16815268993377686,0.0004375278949737549,0.15981611609458923,1.3526582717895508
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,gaussian,2-5,7,0.1563788652420044,0.18891999125480652,-0.032541126012802124,0.15981611609458923,2.4853603839874268
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,gaussian,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,gaussian,all,34,0.15360333025455475,0.16942420601844788,-0.015820875763893127,0.15981611609458923,1.2220070362091064
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,lognormal,<1 (from 0.5),23,0.354336678981781,0.34409499168395996,0.010241687297821045,0.15981611609458923,0.6464895009994507
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,lognormal,1-2,9,0.4360399842262268,0.4489670693874359,-0.012927085161209106,0.15981611609458923,1.1711654663085938
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,lognormal,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,ps,lognormal,all,32,0.36314862966537476,0.35726600885391235,0.005882620811462402,0.15981611609458923,0.8011630773544312
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,gaussian,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,gaussian,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,gaussian,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,gaussian,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,gaussian,all,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,lognormal,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,lognormal,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,lognormal,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-osc,l1,lognormal,all,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,gaussian,<1 (from 0.5),10,0.2173299789428711,0.21133354306221008,0.005996435880661011,0.15981611609458923,0.5671055316925049
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,gaussian,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,gaussian,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,gaussian,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,gaussian,all,10,0.2173299789428711,0.21133354306221008,0.005996435880661011,0.15981611609458923,0.5671055316925049
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,lognormal,<1 (from 0.5),1,0.0504986010491848,0.03218178078532219,0.01831682026386261,0.15981611609458923,0.5211254954338074
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,lognormal,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,lognormal,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,ps,lognormal,all,1,0.0504986010491848,0.03218178078532219,0.01831682026386261,0.15981611609458923,0.5211254954338074
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,gaussian,<1 (from 0.5),16,0.2165810763835907,0.20471766591072083,0.011863410472869873,0.15981611609458923,0.6011171340942383
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,gaussian,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,gaussian,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,gaussian,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,gaussian,all,16,0.2165810763835907,0.20471766591072083,0.011863410472869873,0.15981611609458923,0.6011171340942383
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,lognormal,<1 (from 0.5),5,0.1335286796092987,0.13035689294338226,0.003171786665916443,0.15981611609458923,0.6035601496696472
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,lognormal,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,lognormal,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-lowk,l1,lognormal,all,5,0.1335286796092987,0.13035689294338226,0.003171786665916443,0.15981611609458923,0.6035601496696472
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,gaussian,<1 (from 0.5),11,0.14903612434864044,0.16433998942375183,-0.01530386507511139,0.15981611609458923,0.7860016822814941
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,gaussian,1-2,11,0.18622128665447235,0.1780727207660675,0.008148565888404846,0.15981611609458923,1.5115958452224731
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,gaussian,2-5,21,0.17458420991897583,0.17270301282405853,0.0018811970949172974,0.15981611609458923,2.832429885864258
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,gaussian,>=5,4,0.15551289916038513,0.15826183557510376,-0.002748936414718628,0.15981611609458923,5.201687812805176
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,gaussian,all,47,0.17382319271564484,0.17270301282405853,0.0011201798915863037,0.15981611609458923,2.0917892456054688
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,lognormal,<1 (from 0.5),12,0.2806973159313202,0.2849269509315491,-0.004229635000228882,0.15981611609458923,0.7595739364624023
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,lognormal,1-2,17,0.27169299125671387,0.27751415967941284,-0.005821168422698975,0.15981611609458923,1.5054905414581299
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,lognormal,2-5,10,0.368888258934021,0.3185567259788513,0.05033153295516968,0.15981611609458923,2.4688844680786133
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-floor,ps,lognormal,all,39,0.2806359827518463,0.2917426824569702,-0.011106699705123901,0.15981611609458923,1.4018745422363281
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,gaussian,<1 (from 0.5),21,0.15592986345291138,0.13711360096931458,0.018816262483596802,0.15981611609458923,0.7497776746749878
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,gaussian,1-2,13,0.1540214568376541,0.13501161336898804,0.019009843468666077,0.15981611609458923,1.437038779258728
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,gaussian,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,gaussian,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,gaussian,all,34,0.15497565269470215,0.1360626071691513,0.018913045525550842,0.15981611609458923,0.9588992595672607
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,lognormal,<1 (from 0.5),18,0.13632026314735413,0.12801355123519897,0.008306711912155151,0.15981611609458923,0.7333935499191284
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,lognormal,1-2,13,0.20237356424331665,0.13744676113128662,0.06492680311203003,0.15981611609458923,1.3542832136154175
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,lognormal,2-5,1,0.23047055304050446,0.22235172986984253,0.008118823170661926,0.15981611609458923,2.1425588130950928
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),H-floor,l1,lognormal,all,32,0.15743398666381836,0.13552144169807434,0.02191254496574402,0.15981611609458923,0.9481881856918335
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,gaussian,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,gaussian,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,gaussian,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,gaussian,>=5,5,0.4476766586303711,0.3449186384677887,0.1027580201625824,0.15981611609458923,27.97589874267578
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,gaussian,all,5,0.4476766586303711,0.3449186384677887,0.1027580201625824,0.15981611609458923,27.97589874267578
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,lognormal,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,lognormal,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,lognormal,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,lognormal,>=5,5,0.4872017204761505,0.44745001196861267,0.03975170850753784,0.15981611609458923,13.968928337097168
+EXPLORATORY (opened held-out family; post hoc),pixel_window,ps,lognormal,all,5,0.4872017204761505,0.44745001196861267,0.03975170850753784,0.15981611609458923,13.968928337097168
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,gaussian,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,gaussian,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,gaussian,2-5,20,0.47028496861457825,0.29361289739608765,0.1766720712184906,0.15981611609458923,4.022993087768555
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,gaussian,>=5,25,0.9316056370735168,0.1241757720708847,0.8074298650026321,0.15981611609458923,7.7988667488098145
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,gaussian,all,45,0.8172659873962402,0.13084639608860016,0.6864195913076401,0.15981611609458923,7.2105207443237305
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,lognormal,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,lognormal,1-2,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,lognormal,2-5,20,0.45179128646850586,0.12389881908893585,0.32789246737957,0.15981611609458923,3.6538853645324707
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,lognormal,>=5,25,0.8486624360084534,0.13407431542873383,0.7145881205797195,0.15981611609458923,7.048851013183594
+EXPLORATORY (opened held-out family; post hoc),pixel_window,l1,lognormal,all,45,0.7213231921195984,0.12686629593372345,0.5944568961858749,0.15981611609458923,6.07034969329834
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,gaussian,<1 (from 0.5),0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,gaussian,1-2,15,0.3868527114391327,0.18508540093898773,0.20176731050014496,0.15981611609458923,1.6900311708450317
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,gaussian,2-5,25,0.5845556259155273,0.22555816173553467,0.3589974641799927,0.15981611609458923,2.6558351516723633
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,gaussian,>=5,10,2.206974744796753,0.21963907778263092,1.987335667014122,0.15981611609458923,6.220788955688477
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,gaussian,all,50,0.5412524938583374,0.22455444931983948,0.3166980445384979,0.15981611609458923,2.6044983863830566
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,lognormal,<1 (from 0.5),19,0.3395257890224457,0.3644610643386841,-0.024935275316238403,0.15981611609458923,0.9154647588729858
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,lognormal,1-2,17,0.28526559472084045,0.28907641768455505,-0.0038108229637145996,0.15981611609458923,1.1212226152420044
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,lognormal,2-5,10,0.5228099822998047,0.23756584525108337,0.2852441370487213,0.15981611609458923,2.214108943939209
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,ps,lognormal,all,46,0.34955036640167236,0.290105402469635,0.059444963932037354,0.15981611609458923,1.0078128576278687
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,gaussian,<1 (from 0.5),35,0.13746659457683563,0.12326744943857193,0.014199145138263702,0.15981611609458923,0.7160143852233887
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,gaussian,1-2,15,0.2216002196073532,0.16311588883399963,0.05848433077335358,0.15981611609458923,1.402385950088501
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,gaussian,2-5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,gaussian,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,gaussian,all,50,0.20720124244689941,0.15593716502189636,0.05126407742500305,0.15981611609458923,0.8313994407653809
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,lognormal,<1 (from 0.5),25,0.15964794158935547,0.15625670552253723,0.0033912360668182373,0.15981611609458923,0.7727180123329163
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,lognormal,1-2,20,0.20509782433509827,0.1916460394859314,0.01345178484916687,0.15981611609458923,1.5792248249053955
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,lognormal,2-5,5,0.30426549911499023,0.17930777370929718,0.12495772540569305,0.15981611609458923,2.2022290229797363
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,lognormal,>=5,0,,,,0.15981611609458923,
+EXPLORATORY (opened held-out family; post hoc),sparse_artifacts,l1,lognormal,all,50,0.19945362210273743,0.16130195558071136,0.03815166652202606,0.15981611609458923,1.151695728302002

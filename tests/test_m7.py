@@ -147,3 +147,61 @@ def test_draw_reproduces_evaluate_samples_and_mixture_is_calibrated_when_the_mix
     # a pure remedy that is wrong for the truth under-covers; p = 0 and 1 recover the pure remedies
     m0, f0 = m7.mixture_remedy(0.0, s_c, s_n, lp(qc, s_c), lp(qn, s_c), lp(qc, s_n), lp(qn, s_n), lp(qc, tt[None])[0], lp(qn, tt[None])[0])
     assert torch.allclose(m0, s_n.mean(0)) and np.mean(f0.numpy() <= 0.68) < 0.6
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------
+# M7b: template sensitivity D and the iterated template (CLAUDE.md sec. 3l)
+# ---------------------------------------------------------------------------------------------------------------------------------
+def _linear_model(G, c, K=100, n_fid=2000, seed=0):
+    """Summaries s = J0 theta + e (e shared by every point of one run: common random numbers); alternative = base + c + G theta, so
+    Delta(theta) = c + G theta and dDelta/dtheta = G exactly."""
+    rng = np.random.default_rng(seed)
+    J0 = np.array([[1.0, 0.2], [0.3, -1.0], [0.5, 0.5], [-0.4, 0.8]])
+    th0, sigma = np.array([0.0, 2.0]), np.array([0.1, 0.05])
+    e = rng.normal(size=(K, 4))
+    diff_pm, base_pm = np.zeros((2, 2, K, 4)), np.zeros((2, 2, K, 4))
+    for k in range(2):
+        for s_, sgn in enumerate((-1, 1)):
+            th = th0 + sgn * sigma[k] * np.eye(2)[k]
+            base = th @ J0.T + e
+            base_pm[k, s_] = base
+            diff_pm[k, s_] = (base + c + th @ G.T) - base
+    s_fid = th0 @ J0.T + rng.normal(size=(n_fid, 4))
+    return J0, sigma, diff_pm, base_pm, s_fid
+
+
+def test_template_sensitivity_is_zero_for_a_theta_independent_template():
+    J0, sigma, diff_pm, base_pm, s_fid = _linear_model(np.zeros((4, 2)), np.array([0.3, -0.1, 0.2, 0.0]))
+    r = m7.template_sensitivity(diff_pm, base_pm, s_fid, sigma, B=50)
+    assert r["D"] < 1e-9 and r["D_hi"] < 1e-9 and r["n_boot_ok"] == 50
+
+
+def test_template_sensitivity_recovers_the_projected_jacobian_in_sigma_units():
+    M = np.array([[0.4, -0.2], [0.1, 0.3]])                         # dDelta/dtheta = J0 M lies in the tangent span: Pi (J0 M) = M for any C
+    J0 = _linear_model(np.zeros((4, 2)), np.zeros(4))[0]
+    _, sigma, diff_pm, base_pm, s_fid = _linear_model(J0 @ M, np.zeros(4))
+    r = m7.template_sensitivity(diff_pm, base_pm, s_fid, sigma, B=20, rng=np.random.default_rng(1))
+    A = M * sigma[None, :] / sigma[:, None]
+    assert np.allclose(r["A"], A, atol=1e-9) and np.isclose(r["D"], np.linalg.norm(A, 2), atol=1e-9)
+    assert r["D_lo"] <= r["D"] + 1e-9 and r["D_hi"] >= r["D"] - 1e-9
+
+
+def test_iterated_template_equals_the_one_step_template_when_the_template_does_not_depend_on_theta():
+    x, c = np.array([[1.0, 2.0], [0.5, 1.5]]), np.array([0.2, -0.3])
+    r = m7.iterate_template(x, x.copy(), lambda th: np.broadcast_to(c, th.shape), lambda y: y, sigma=[0.1, 0.1])
+    assert np.array_equal(r["theta"], x - c) and list(r["n_iter"]) == [2, 2] and r["converged"].all()
+    assert np.array_equal(r["history"][1], x - c)                       # theta_ref(1) is the registered one-step ("post") template
+
+
+def test_iterated_template_reaches_the_fixed_point_and_flags_divergence():
+    x, c, G = np.array([[1.0, 2.0]]), np.array([0.2, -0.3]), np.array([[0.3, 0.1], [0.0, 0.2]])
+    tf = lambda th: c + th @ G.T
+    r = m7.iterate_template(x, x.copy(), tf, lambda y: y, sigma=[1.0, 1.0], tol=1e-10, max_iter=200)
+    fp = np.linalg.solve(np.eye(2) + G, (x - c)[0])                      # theta* = x - c - G theta*
+    assert r["converged"].all() and np.allclose(r["theta"][0], fp, atol=1e-9)
+    bad = m7.iterate_template(x, x.copy(), lambda th: c + 1.5 * th, lambda y: y, sigma=[1.0, 1.0], tol=0.1, max_iter=5)
+    assert not bad["converged"].any() and list(bad["n_iter"]) == [5] and bad["history"].shape == (6, 1, 2)
+    two = m7.iterate_template(np.vstack([x, x]), np.vstack([x, x]), lambda th: np.where(np.arange(len(th))[:, None] == 0, c, c + 1.5 * th),
+                              lambda y: y, sigma=[1.0, 1.0], tol=0.1, max_iter=5)
+    assert list(two["n_iter"]) == [2, 5] and list(two["converged"]) == [True, False]
+    assert np.array_equal(two["history"][-1][0], two["history"][2][0])  # a stopped row keeps its value

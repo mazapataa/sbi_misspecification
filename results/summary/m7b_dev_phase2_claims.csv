@@ -1,0 +1,16 @@
+label,claim,rule,stat,verdict,ci90_lo,ci90_hi,n,n_groups_population
+dev (dry run of the M7b held-out driver; code check),"C1 low-D control: pooled one-step excess, low-D units",<= 0.05,0.00010866963146244357,PASS,-0.001663010105039646,0.01075910303767514,,389
+dev (dry run of the M7b held-out driver; code check),"C2 mechanism: pooled one-step excess, high-D units, bias >= 2 sigma",> 0.05,0.7924464635106558,PASS,0.6475290843136543,0.7929152158768433,,389
+dev (dry run of the M7b held-out driver; code check),"C3 remedy: pooled iterated excess, high-D units with P <= 0.1",<= 0.05,-0.008811320511909297,PASS,-0.02587434201295604,0.005807320395777383,,389
+dev (dry run of the M7b held-out driver; code check),"C4 limit: pooled (iterated - oracle), units with P > 0.1",> 0.05,0.09670955025991004,PASS,0.04537821912919583,0.13224528112850512,,389
+dev (dry run of the M7b held-out driver; code check),"C5a domain: |k - pixel| pooled iterated excess, high-D P <= 0.1",<= 0.05,0.03412277614767312,PASS,0.013075949249298982,0.07986070590969742,,389
+dev (dry run of the M7b held-out driver; code check),"C5b domain: |k - pixel| pooled one-step excess, low-D",<= 0.05,0.0005385402319690938,PASS,0.0004917454114086513,0.018276800136973234,,389
+dev (dry run of the M7b held-out driver; code check),"C6 mixture: max |coverage error|, low-D units",<= 0.03,0.0060273972602740145,PASS,0.0033333333333332993,0.015179511278195439,,389
+dev (dry run of the M7b held-out driver; code check),"C6 mixture, high-D units (reported, not judged)",-,0.08783898305084747,reported,0.07747792337273901,0.09906779661016951,,389
+dev (dry run of the M7b held-out driver; code check),"middle-D: pooled one-step excess (reported, not judged)",-,0.03214768270057039,reported,0.0028943386376167296,0.04183719789178058,,389
+dev (dry run of the M7b held-out driver; code check),"middle-D: pooled iterated excess (reported, not judged)",-,-0.0065118011342263915,reported,-0.01070444764790494,0.004682211993668279,,389
+dev (dry run of the M7b held-out driver; code check),C5 component C5_hiP_k,-,-0.02584153494498012,component,-0.04390836640047704,-0.011568301805821251,,389
+dev (dry run of the M7b held-out driver; code check),C5 component C5_hiP_pix,-,0.008281241202692996,component,-0.011713443570111694,0.048104229005603634,,389
+dev (dry run of the M7b held-out driver; code check),C5 component C5_low_k,-,0.00010866963146244357,component,-0.0013588158533813955,0.013630753049528876,,389
+dev (dry run of the M7b held-out driver; code check),C5 component C5_low_pix,-,0.0006472098634315374,component,-0.010407865957393216,0.012988318607662528,,389
+dev (dry run of the M7b held-out driver; code check),"Secondary: Spearman(one-step excess, D_max x bias), units with D_max > 0.03",expected >= 0.5 (not a verdict),0.9121266968325792,secondary,,,51.0,389

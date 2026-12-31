@@ -158,3 +158,76 @@ def mixture_remedy(p, s_c, s_n, lp_cc, lp_nc, lp_cn, lp_nn, lp_c_t, lp_n_t):
     ld = torch.cat([ld_c[:n_c], ld_n[:n_n]], dim=0)
     f = (ld > ld_t[None]).float().mean(0)
     return p * s_c.mean(0) + (1 - p) * s_n.mean(0), f
+
+
+# ---------------------------------------------------------------------------------------------------------
+# M7b (CLAUDE.md sec. 3l): template sensitivity and the iterated template
+# ---------------------------------------------------------------------------------------------------------
+def template_sensitivity(diff_pm, base_pm, s_fid, sigma, B=0, rng=None, level=0.90):
+    """Sensitivity of the absorbed template shift to the reference theta, in posterior-sigma units.
+
+    diff_pm (p, 2, K, d): paired (alternative - base) log summaries at theta0 - sigma_k e_k and theta0 + sigma_k e_k (index 0 = minus,
+    1 = plus), the same K seeds at every point; base_pm (p, 2, K, d): the base summaries of those runs (tangent J by central differences
+    with common random numbers); s_fid (n, d): base summaries at theta0 for the covariance (Hartlap-corrected); sigma (p,): the step and
+    the unit. dDelta/dtheta_k = mean_i [diff(+) - diff(-)]_i / (2 sigma_k); A[j, k] = (Pi dDelta/dtheta_k)_j sigma_k / sigma_j with the
+    Fisher projector Pi = (J^T C^-1 J)^-1 J^T C^-1 at theta0; D = spectral norm of A (the shift of the absorbed bias, in sigma_j, per
+    sigma_k of error in theta_ref). With B > 0 the K runs are resampled jointly (pairing kept; C fixed) for a `level` percentile interval.
+    Returns dict(D, A, D_lo, D_hi, n_boot_ok)."""
+    from msbi import geometry
+    diff_pm, base_pm, s_fid, sigma = (np.asarray(a, float) for a in (diff_pm, base_pm, s_fid, sigma))
+    p = len(sigma)
+    keep = s_fid.std(axis=0) > 1e-12 * np.maximum(1.0, np.abs(s_fid.mean(axis=0)))
+    Cinv = geometry.hartlap_inverse(np.atleast_2d(np.cov(s_fid[:, keep], rowvar=False)), len(s_fid))
+
+    def one(idx):
+        J = np.stack([(base_pm[k, 1, idx].mean(0) - base_pm[k, 0, idx].mean(0)) / (2 * sigma[k]) for k in range(p)], axis=1)[keep]
+        G = np.stack([(diff_pm[k, 1, idx].mean(0) - diff_pm[k, 0, idx].mean(0)) / (2 * sigma[k]) for k in range(p)], axis=1)[keep]
+        Pi = np.linalg.solve(J.T @ Cinv @ J, J.T @ Cinv)
+        A = (Pi @ G) * sigma[None, :] / sigma[:, None]
+        return float(np.linalg.norm(A, 2)), A
+
+    K = diff_pm.shape[2]
+    D, A = one(np.arange(K))
+    out = dict(D=D, A=A, D_lo=np.nan, D_hi=np.nan, n_boot_ok=0)
+    if B:
+        rng = rng if rng is not None else np.random.default_rng(0)
+        bs = []
+        for _ in range(B):
+            try:
+                bs.append(one(rng.integers(0, K, K))[0])
+            except np.linalg.LinAlgError:
+                continue
+        a = (1 - level) / 2
+        out.update(D_lo=float(np.quantile(bs, a)), D_hi=float(np.quantile(bs, 1 - a)), n_boot_ok=len(bs))
+    return out
+
+
+def iterate_template(x, theta_start, template_fn, mean_fn, sigma, tol=0.1, max_iter=5):
+    """Iterated template correction. theta_ref(0) = theta_start (the uncorrected posterior mean); theta_ref(t+1) = mean_fn(x -
+    template_fn(theta_ref(t))); an observation stops at the first t with max_j |theta_ref(t+1) - theta_ref(t)|_j / sigma_j < tol, or
+    at t + 1 = max_iter (then it is flagged as not converged). template_fn and mean_fn take and return whole arrays (n rows, in the same
+    order at every iteration, so that seeded functions use common random numbers); rows that have stopped keep their value.
+
+    Returns dict(theta (n, p) final theta_ref, n_iter (n,) number of template corrections applied, converged (n,) bool,
+    history (max_iter + 1, n, p) with theta_ref(0..max_iter) as computed (frozen rows repeat their final value))."""
+    x, th = np.asarray(x, float), np.array(theta_start, float)
+    sigma = np.broadcast_to(np.asarray(sigma, float), th.shape)
+    n = len(th)
+    active = np.ones(n, bool)
+    n_iter, conv = np.zeros(n, int), np.zeros(n, bool)
+    hist = [th.copy()]
+    for t in range(max_iter):
+        new = np.asarray(mean_fn(x - np.asarray(template_fn(th))), float)
+        step = np.max(np.abs(new - th) / sigma, axis=1)
+        upd = active.copy()
+        th[upd] = new[upd]
+        n_iter[upd] = t + 1
+        done = upd & (step < tol)
+        conv |= done
+        active &= ~done
+        hist.append(th.copy())
+        if not active.any():
+            break
+    while len(hist) < max_iter + 1:
+        hist.append(th.copy())
+    return dict(theta=th, n_iter=n_iter, converged=conv, history=np.stack(hist))

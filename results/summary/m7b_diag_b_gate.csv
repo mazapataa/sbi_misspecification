@@ -1,0 +1,14 @@
+label,table,row,col,count,value
+EXPLORATORY (post hoc; opened M7b held-out outputs),units: P vs P_hat,P <= 0.1 = True,P_hat <= 0.1 = True,69.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),units: P vs P_hat,P <= 0.1 = True,P_hat <= 0.1 = False,0.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),units: P vs P_hat,P <= 0.1 = False,P_hat <= 0.1 = True,0.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),units: P vs P_hat,P <= 0.1 = False,P_hat <= 0.1 = False,13.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P_hat vs iterated excess <= 0.05,P_hat <= 0.1 = True,iter ok = True,169.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P_hat vs iterated excess <= 0.05,P_hat <= 0.1 = True,iter ok = False,112.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P_hat vs iterated excess <= 0.05,P_hat <= 0.1 = False,iter ok = True,21.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P_hat vs iterated excess <= 0.05,P_hat <= 0.1 = False,iter ok = False,36.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P vs iterated excess <= 0.05 (reference),P <= 0.1 = True,iter ok = True,169.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P vs iterated excess <= 0.05 (reference),P <= 0.1 = True,iter ok = False,112.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P vs iterated excess <= 0.05 (reference),P <= 0.1 = False,iter ok = True,21.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),groups: P vs iterated excess <= 0.05 (reference),P <= 0.1 = False,iter ok = False,36.0,
+EXPLORATORY (post hoc; opened M7b held-out outputs),"Spearman(P, P_hat) over units with P",n = 82,p = 2.4e-123,,0.9995428869951352

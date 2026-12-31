@@ -302,6 +302,143 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
   - Outcome: met for pixel_window (both strata), for sparse_artifacts at 2–5σ (0.208) and for the k-space profiles. Not met for sparse_artifacts at ≥ 5σ (0.220 > 0.210, n = 10). The oracle reference point removes most of the excess residual of the two pixel families.
   - Hypothesis (user decision 29 Dec; INFERRED, post hoc; recorded, not tested): the excess comes from building the template at the wrong θ for operators whose effect on the summary depends on θ. Two conditions act together: (1) the summary-space effect depends on θ (the pixel operators act on the realised map; the sparse_artifacts amplitude is mean + 5 std of that map); (2) the bias is large, so θ_ref = posterior mean lies far from the true θ. Where (1) does not hold (k-space, additive in ln P), the choice of θ_ref does not matter (post ≈ true in h). The oracle changes only the template, not the NPE, so NPE extrapolation and box leakage are not the primary cause. The oracle uses θ_true and is a diagnosis, not a remedy. Untested also: the oracle's effect on p* and on mixture coverage. Lesson for future registrations: compare residuals with cell-matched floors (lognormal PS 0.287 against pooled 0.160). To be tested on new dev profiles and a fresh sealed set.
 
+**Deviation found 30 Dec 2026 (M7b stage 4): the recorded verdicts stand as registered; the collapsed recomputation (EXPLORATORY) would reverse the mixture row from FAIL to PASS, while the residual and p* rows stay FAIL.** In the remedy rows (residual, p*, mixture) of the Part B record, the two amplitude-free pixel families (pixel_window, sparse_artifacts) were counted once per amplitude: 5 copies per condition (the same observations with independent templates), because `dedupe_amplitude_free` was applied only to the H1/H2/CNN tables (`m7_partB_verdicts.py` at 2200aa6). Recomputed with the copies collapsed to m = 1.0 (EXPLORATORY, `results/summary/m7b_s4_0_collapsed.csv`, `scripts/diagnostics/m7b_s4_collapse_copies.py`):
+- Template-corrected residual: 0.221 (n = 310) instead of 0.278 (n = 546), against floor + 0.05 = 0.210: the rule still gives FAIL.
+- Harm/gain symmetry: 28 of 30 groups in [0.4, 0.6] (min 0.368, median 0.496, max 0.553) instead of 60 of 70: the rule still gives FAIL.
+- Equal-weight mixture: max |coverage error| 0.0168 (27,200 pairs) instead of 0.0477; max-over-π loss none 1.254, corrected 1.226, mixture 0.986, difference −0.239. **With the copies collapsed the rule would give PASS.**
+- The recorded Part B verdicts stand as registered (template-corrected FAIL, harm/gain FAIL, mixture FAIL). "Does not change a verdict" means the record is not re-scored; for the mixture row the collapsed recomputation reverses the outcome, and it is reported here as EXPLORATORY.
+
+## 3l. M7b (branch `m7b` from main 018eddc)
+
+**User decision (29 Dec): run a short confirmatory extension M7b before the write-up. The profile design is still open; do not create new profiles yet.**
+
+**Stage 1 (measure the mechanism; build the iterated template).** EXPLORATORY where it touches the opened held-out family; dev-only otherwise. No new held-out file, no seal, no change to the M7 rules, verdicts or §3k text.
+- *Code:* `m7.template_sensitivity` (D) and `m7.iterate_template`, each with unit tests in `tests/test_m7.py`. Scripts `scripts/m7b_a_oracle_by_cell.py`, `m7b_b_D.py` and `m7b_c_iter_dev.py`.
+- *(a) EXPLORATORY: oracle split by cell* (`results/summary/m7b_a_oracle_by_cell.csv`). This is table h of the §3k diagnostics split by profile × summary × field (same population and strata). The post − true gap sits in pixel_window ℓ1 (+0.59 to +0.69 pooled; up to +0.81 at ≥ 5σ) and sparse_artifacts Gaussian PS (+0.32 pooled; +1.99 at ≥ 5σ, n = 10). Smaller gaps: sparse_artifacts lognormal PS +0.06 and pixel_window PS +0.04 to +0.10. Every k-space cell lies in −0.016 to +0.022.
+- *(b) Template sensitivity D at θ0 = (0, 2)* (`m7b_b_D.csv`; 80 rows, no NaN; 90% bootstrap over K = 100 paired runs).
+  - D is the spectral norm of (Π ∂Δ/∂θ_k) σ_k/σ_j, with step 1σ_k and m = 1.
+  - Dev profiles (dev): D ≤ 0.027 everywhere; Gaussian PS ≈ 0 (≤ 2e-4).
+  - Held-out (EXPLORATORY): k-space ≤ 0.037. pixel_window ℓ1 0.13–0.14 but PS 0.003–0.005. sparse_artifacts PS 0.15–0.27, ℓ1 0.04–0.11.
+  - Check (EXPLORATORY, post hoc). D (mean over N) × the median uncorrected bias against post − true, over 18 held-out profile × summary × field cells: **Spearman ρ = 0.87** (p = 2e-6). D alone gives 0.66. Figure `figures/m7b_D_vs_gap.png`; table `m7b_b_check_D_vs_gap.csv`.
+  - INFERRED: D is a local (θ0) linear measure. pixel_window PS has small D but a huge bias (14–28σ), and D × bias (0.05–0.10) still matches its gap (0.04–0.10).
+- *(c) Iterated template on the M7 dev cells (dev)* (`m7b_c_iter_dev.csv`; per observation in `results/m7b/`, not committed).
+  - Setup: K = 5, stop at max |Δθ_ref|/σ < 0.1 or 5 corrections. Iteration 1 uses Part A's template seeds and matches Part A's one-step template to posterior Monte Carlo noise (per observation median 0.030σ, maximum 0.21σ).
+  - Iteration counts: all 40,000 D1 observations converged (3,700 after 1 correction, 36,115 after 2, 185 after 3); none failed to converge.
+  - Verdict population (537 groups): residual post 0.184, true 0.185, iterated 0.184; per profile × stratum |iter − post| ≤ 0.017. No NaN.
+  - Expected (INFERRED, stated in the task): where D ≈ 0, iterated = post. Observed: on the dev profiles (D ≤ 0.027) iterated = post within 0.02.
+- Commits: stage 1 93fb9c0.
+
+**Stage 2 (dev candidate profiles for the 2x2; dev test of the iterated template; 30 Dec 2026).** Dev only, except (a) (read-only, EXPLORATORY). No held-out file, no seal, no registration; `configs/m7_dev.yaml` and `configs/heldout*.yaml` untouched.
+- *User decision (29 Dec, logged): 2x2 design, domain × θ-dependence measured by D.* **Implementation note:** cells are classified at the profile × summary × field level (in practice profile × strength × summary × field × N), because D depends on the summary (pixel_window: 0.003 in PS, 0.13 in ℓ1).
+- *Code:* `src/msbi/m7b.py` (profiles Kb, Ks, Pc, Pt; `summaries_all`, which reproduces `m7.summaries_at` bitwise for the base and the M7 profiles; `paired_template_all`), `tests/test_m7b.py` (14 tests), `configs/m7b_dev.yaml`, scripts `m7b_s2a_K_extreme.py`, `m7b_s2b_D_dev.py`, `m7b_s2c_iter_dev.py`. Pc is the continuous w-pixel box (transfer sinc(w f)), not the discrete w-pixel average; Pt's c = factor × the mean per-map pixel s.d. of base maps at (0, 2) (factor 4, 2, 1 = 0.5×, setting, 2× strength).
+- *(a) EXPLORATORY: K = 1 against K = 5 at ≥ 5σ* (`m7b_s2a_K_extreme.csv`; 74 held-out groups). The residual does not shrink with K: quadrature-excess ratio K1/K5 = 0.97–1.01 for ref = post and 0.96–1.22 for ref = true (√5 = 2.24 for template noise). With ref = true, pixel_window ℓ1 sits at its cell floor (0.12–0.13 against 0.13–0.15); the remaining oracle excess is in pixel_window PS (0.345 against 0.187 Gaussian, 0.447 against 0.337 lognormal) and sparse_artifacts Gaussian PS (0.220 against 0.187). INFERRED: the extreme-bias leftover is not template noise (paired templates are nearly noise-free, M4), so it is K-independent: NPE extrapolation or box projection; the post − true gap itself is the θ_ref effect.
+- *(b) D and bias of the dev candidates* (`m7b_s2b_D_dev.csv`, per-θ in `m7b_s2b_D_dev_by_theta.csv`; 112 cells, 0 NaN; 123 s). D at (0, 2):
+  - Kb: PS ≤ 0.001 (Gaussian), 0.003–0.033 (lognormal); ℓ1 0.005–0.054 (grows with a: 0.4 is "middle" in ℓ1). θ-independent in PS as built.
+  - Ks: 0.018–0.020 (a = 0.05), 0.036–0.042 (0.1), 0.079–0.091 (0.2), 0.189–0.213 (0.4), the same in PS and ℓ1.
+  - Pc: PS ≤ 0.02 at every width (bias up to 24σ), ℓ1 0.023–0.025 (w = 1), 0.086–0.093 (2), 0.28–0.31 (4): the pixel_window pattern.
+  - Pt: 0.09–0.10 (Gaussian, factor 4), 0.32–0.47 (lognormal, 4), 0.27–0.65 (2), 0.55–0.78 (1).
+  - Locality: D's range over the five M7 θ0 is narrow for Kb, Ks and Pc (±15–25%), wide for Pt (e.g. 0.49–0.79 at factor 1, 0.21–0.56 lognormal at factor 4).
+  - So the 2x2 can be filled on dev: k-space low (Kb, Ks a ≤ 0.05), k-space high (Ks a = 0.4), pixel low (Pc in PS; Pc w = 1 in ℓ1), pixel high (Pt; Pc w = 4 in ℓ1).
+- *(c) Dev test of the remedy* (`m7b_s2c_iter_dev.csv`, `figures/m7b_s2c_contraction.png`; 34 high-D (D ≥ 0.1) and 51 low-D (≤ 0.03) units; 17,000 D1 observations plus matched A1 copies; 993 s on 4 processes + 286 s smoke job). 3σ exclusions: 97 of 425 groups (Pt 48, Pc 46, Ks 3). Population (inc3, bias ≥ 0.5σ): 268 groups.
+  - High D (101 groups): residual one-step 0.949, iterated 0.184, oracle 0.149, cell floor 0.154 (≥ 5σ: 1.684 / 0.171 / 0.149, floor 0.136). Low D (167): 0.165 / 0.167 / 0.168, floor 0.186: iterated = one-step = oracle within 0.02 in every low-D cell × stratum.
+  - Iterated against oracle in the high-D cells: within 0.04 for Ks and Pc ℓ1; Pt is worse (Pt lognormal PS 0.327 against oracle 0.182; Pt ℓ1 Gaussian ≥ 5σ 0.185 against 0.126).
+  - Contraction: the measured median error follows D^t × bias for the first 1–3 corrections, then stops at about the cell floor (fig.). INFERRED: the template remedy's θ_ref error decays geometrically at rate ≈ D, as the linear picture predicts.
+  - Non-convergence: 2,277 of 17,000 D1 observations (and 1,284 of 17,000 A1 copies), all Pt (D up to 0.79); every Kb, Ks and Pc observation converged. Iteration counts (D1): 67 / 9,858 / 1,788 / 1,827 / 3,460 after 1–5 corrections.
+  - Equal-weight mixture with the iterated template, max |coverage error| over π and HPD68/95: low D 0.004, high D 0.113, pooled 0.033; per high-D cell Ks 0.014–0.039, Pt 0.165–0.251, Pc ℓ1 0.30–0.32 (n = 1 group each).
+  - NaN: 0 in per-observation errors and in group residuals.
+- Commits: stage 2 be19b57.
+
+**Stage 3 (validity limits on dev; 30 Dec 2026).** Dev only, except (c) (EXPLORATORY, read-only). No held-out file, no seal, no registration text. Scripts `scripts/m7b_s3ac.py` (a, c; read-only on saved outputs) and `scripts/m7b_s3b_pt_T20.py` (b).
+- *(a) Per-unit predictor P = D_max^5 × median bias (dev)* (`m7b_s3a_units.csv`, `figures/m7b_s3a_P.png`). 85 units, 67 with population groups (18 have every group excluded at 3σ or all biases < 0.5σ).
+  - Spearman(P, iterated − oracle) = 0.000 (p = 1.0, n = 67): the 44 low-D units sit at P ≈ 0 with iterated − oracle within ±0.005 (noise), so the rank correlation over all units is void. Within the 23 high-D units: ρ = 0.61 (p = 0.002; secondary).
+  - Separation of "iterated ≤ cell floor + 0.05" by P ≤ 0.1: P ≤ 0.1: 51 meet, 10 fail; P > 0.1: 2 meet, 4 fail. All 10 failures with P ≤ 0.1 also fail with the oracle (8 have 1–3 groups; INFERRED: floor noise or NPE, not θ_ref). Secondary, the θ_ref part only (iterated − oracle ≤ 0.05): P ≤ 0.1: 59 / 2; P > 0.1: 2 / 4.
+- *(b) Pt, up to 20 corrections (dev)* (`m7b_s3b_pt_T20.csv`; 195 s). Same template tags, start = the saved stage-2 `none` means, saved oracle; posterior draws on a smaller array (same seed), so t = 5 differs from stage 2 by Monte Carlo only (per observation median 0.039σ, max 0.58σ).
+  - Non-convergence: 79 of 4,400 at 20 (stage 2 at 5: 2,277); iteration counts spread over 2–20 (96 stopped at 20).
+  - More iterations do not help: population residual iterated(5) 0.207 → iterated(20) 0.255 against oracle 0.154 (floor 0.154). The median group error falls to 0.201 at t = 5 and then rises to 0.255. Gaussian Pt cells stay within 0.05 of the oracle; lognormal Pt cells drift away (lognormal 128 PS: 0.69–0.79 against oracle 0.18–0.24).
+  - D_max^20 × bias ≤ 0.1 in all 13 cells (it predicts success), but 7 of 13 cells fail floor + 0.05: **D_max^t × bias does not predict the outcome at large t.** INFERRED: the iteration converges to a fixed point that is not θ_true where the operator's summary effect is strongly nonlinear in θ (Pt lognormal); the linear contraction picture holds only for the first 2–4 corrections.
+- *(c) EXPLORATORY: edge check* (`m7b_s3c_edge.csv`). Held-out pixel_window PS ≥ 5σ: 10 groups, all θ0 #4 at N = 128 (5 amplitudes × 2 fields). The true θ is 15.6σ (Gaussian) and 8.4σ (lognormal) from the nearest edge (ln A), the oracle-corrected mean 15.4σ and 8.0σ, the uncorrected mean 3.4σ and 4.2σ (n edge); oracle excess over the cell floor 0.15–0.18 and 0.10–0.13. Dev Pc PS ≥ 10σ: 23 groups (5 included at 3σ); every excluded group has its uncorrected mean on the n edge (0.000σ), but the oracle mean is 4.7–18σ from the edge and the oracle excess ranges −0.30 to +0.38 with no edge relation (Spearman of edge distance against excess 0.31, p = 0.15). Projected or leaked mass is not stored (M7 and stage 2). INFERRED: the leftover excess is not tied to the box edge for the oracle-corrected posterior; with box projection excluded as the main cause (to the extent the means show it), NPE error at the corrected input remains the candidate.
+- NaN: 0 everywhere (units table, Pt per-observation errors and group residuals, edge distances).
+- Commits: stage 3 fc2ba59.
+
+## 3m. M7b registration
+
+**User decisions (30 Dec, logged): 2x2 design by measured D; remedy claim limited by P = D_max^T x bias <= 0.1 and bias <= 10 sigma, units outside registered as predicted failures.** Technical-lead choice (engineering, dev-tuned): T = 5 (stage 3b: more iterations make Pt worse).
+
+**Registration (verbatim, 30 Dec 2026, before any held-out operator was run):**
+
+Units: operator x strength x summary (ps, l1) x field (gaussian, lognormal) x N (64, 128); the five M7 theta0; D1 groups and matched A1 copies with the same counts and seeds scheme as stage 2; the NPE ensembles of M7. Amplitude-free copies are collapsed to one group per distinct condition.
+Population: D1 groups included at 3 sigma (M7 rule) with uncorrected bias in [0.5, 10] sigma. Groups above 10 sigma are reported descriptively.
+Floor: cell-matched (matched-A1 residual of the same unit). Excess = residual - cell floor. Unit statistic = median over its groups; pooled statistic = median over groups in the stated set.
+Remedies: one-step (theta_ref = posterior mean), iterated (K = 5, T = 5, stop at 0.1 sigma, one template seed per group across iterations, non-converged use the last iterate), oracle (diagnostic only).
+Opening, two phases: (1) after the seal check, compute D_max (stage-1 D function, K = 100, step 1 sigma, max over the five theta0) for every unit and commit the classification (low <= 0.03, high >= 0.1, middle otherwise) and P = D_max^5 x unit median bias BEFORE any residual is computed; (2) evaluate.
+Claims (point estimate decides; cluster-bootstrap 90% interval over (unit, theta0, realization) reported):
+C1 low-D control: pooled one-step excess over low-D units <= 0.05.
+C2 mechanism: pooled one-step excess over high-D units, groups with bias >= 2 sigma, > 0.05.
+C3 remedy: pooled iterated excess over high-D units with P <= 0.1 <= 0.05.
+C4 limit: pooled (iterated - oracle) over units with P > 0.1 > 0.05; UNDEFINED if there are none.
+C5 domain: |k-space - pixel| difference of pooled iterated excess within high-D P <= 0.1 units <= 0.05, and of pooled one-step excess within low-D units <= 0.05; UNDEFINED where a corner is empty.
+C6 mixture: equal-weight mixture with the iterated template, max |coverage error| over pi and both levels, low-D units <= 0.03. High-D reported, not judged.
+Secondary (not a verdict): Spearman(one-step excess, D_max x bias) over units with D_max > 0.03; expected >= 0.5.
+Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 1e-4 acceptance rule, isolate and count, secondary table). Verdicts are final; anything later is EXPLORATORY.
+
+**M7b sealed file opened 2026-12-31T01:59:36Z, HEAD 2bde268693d722918b49970cd87ed18ff15af31d, seal check passed** (sha256 582ef0280fef165e762a2a130e3a58cc9b39d2bc3d3b1ff60021187247b2d17c; pytest 390 passed; user decision 30 Dec: registration and implementation notes accepted).
+
+**Sealed operators:** `configs/m7b_heldout.yaml` (HKt, HKm k-space; HPb, HPm pixel, on the final map), SHA-256 `582ef0280fef165e762a2a130e3a58cc9b39d2bc3d3b1ff60021187247b2d17c` (`configs/m7b_heldout.sha256`). Template tag 9000. HPm's mu0 and sigma0 were computed from 200 base maps at (0, 2) only (pooled pixel mean and s.d., `msbi.m7b.final_maps`, tag 7600); no operator was run on any simulation.
+
+**Implementation of the registration (driver `scripts/run_m7b_heldout.py`, 30 Dec 2026; for the user to accept before opening):**
+- Seal: the driver parses the sealed file only if its hash matches AND this section contains a line beginning with `**M7b sealed file opened` (the opening line, to be written with the UTC time and HEAD at opening). Phase 2 refuses unless `results/summary/m7b_<set>_phase1.csv` is tracked and unchanged since its commit.
+- Unit median bias (for P) = median over the unit's population groups; a unit without population groups gets no P and enters no claim (counted). Classification uses D_max.
+- Floor of a unit = median over its five theta0 of the matched-A1 `none` group-mean bias norm (all five theta0). Group excess = group residual − unit floor; C4 uses per-group (iterated − oracle).
+- Cluster bootstrap: B = 1000, 90% percentile; the 40 realizations of each (unit, theta0) group are resampled with replacement, the matched A1 copy with the same indices.
+- C5 is reported as two parts (C5a high-D P <= 0.1 iterated; C5b low-D one-step), each with its own verdict; a part is UNDEFINED if a k-space or pixel corner is empty.
+- C6: pairs (D1 observation, matched A1 copy) of the population groups of low-D units; pi in {0, 0.25, 0.5, 0.75, 1}; the mixture uses the template of the last correction.
+- Secondary Spearman: per unit, one-step excess (median over its population groups) against D_max × unit median bias.
+- Sampling: the posteriors are the M7 ensembles' raw samples projected onto the box (M7 Part A convention). No rejection sampling, so the exact failure cache and the 1e-4 acceptance rule cannot trigger; a unit with non-finite output is isolated, counted and listed (secondary), and left out of the claims. The projected (leaked) mass is recorded per observation for the uncorrected and the iterated posterior.
+- Amplitude-free copies: none of the four operators is amplitude-free (every strength is a distinct condition), so no collapse is needed.
+- Template seeds: group g of a (field, N, summary) job uses tag 9000 + g, g = 5 × (unit index in the job's full unit list) + theta0 index + 1.
+
+**Dev dry run of the driver (code check, labelled dev; 30 Dec 2026; phase 1 committed at 04d6714 before phase 2).** Stage-2 DEV operators (Kb, Ks, Pc, Pt; 112 units). Phase 1: 147 s, 0 NaN in D, 22 units without population groups. Phase 2: 1,418 s; 560 groups, 98 excluded at 3σ, population 389, 8 above 10σ; 0 non-finite; phase-1/phase-2 unit median bias equal to 1.8e-15. Point estimates [90% cluster interval]:
+- C1 0.0001 [−0.002, 0.011] PASS; C2 0.792 [0.648, 0.793] PASS; C3 −0.009 [−0.026, 0.006] PASS; C4 0.097 [0.045, 0.132] PASS; C5a 0.034 [0.013, 0.080] PASS; C5b 0.0005 [0.0005, 0.018] PASS; C6 0.006 [0.003, 0.015] PASS. High-D mixture 0.088 (reported); middle-D one-step 0.032, iterated −0.007 (reported). Secondary Spearman 0.91 (51 units).
+- Not converged: 2,276 of 22,400 D1 observations (all Pt, as in stage 2). Projected mass: uncorrected mean 0.070 (max 1.0, the excluded edge groups), iterated mean 0.0001 (max 0.25).
+- Tables `results/summary/m7b_dev_phase1.csv`, `m7b_dev_phase2_{claims,units,above10}.csv`. These are dev numbers on the operators the rules were tuned on; they check the code, not the claims.
+- Commits: stage 4 registration, seal and driver 04d6714; dry run 0c817bb.
+
+**M7b confirmatory record (held-out; 31 Dec 2026; written before any diagnostic).** Opened 2026-12-31T01:59:36Z at HEAD 2bde268 (opening commit a55080c); phase 1 committed at daf6ae5 before phase 2. Phase 1 137 s; phase 2 1,647 s. Tables `results/summary/m7b_heldout_phase1.csv`, `m7b_heldout_phase2_{claims,units,above10}.csv`.
+- *Classes (phase 1, D_max; 112 units).* k-space: low 20, middle 18, high 26. Pixel: low 12, middle 0, high 36. Units without P (no population group: all groups outside 3σ or above 10σ, or all biases < 0.5σ): 30 (HPb 18: all 12 low-D PS units and 6 high-D ℓ1 units; HPm 7; HKm 4; HKt 1). Empty corners: pixel × middle (no unit) and pixel × low with P (no unit with a population group). High-D with P ≤ 0.1: k-space 18, pixel 14. P > 0.1: 13 units (HKm 4, HPm 9).
+- *Claims, verbatim from `m7b_heldout_phase2_claims.csv` (point estimate decides; 90% cluster-bootstrap interval):*
+  - C1 low-D control: pooled one-step excess, low-D units: rule <= 0.05; statistic 0.0003; 90% interval [0.0012, 0.0202]; verdict PASS
+  - C2 mechanism: pooled one-step excess, high-D units, bias >= 2 sigma: rule > 0.05; statistic 0.4751; 90% interval [0.4377, 0.5650]; verdict PASS
+  - C3 remedy: pooled iterated excess, high-D units with P <= 0.1: rule <= 0.05; statistic 0.0087; 90% interval [-0.0050, 0.0273]; verdict PASS
+  - C4 limit: pooled (iterated - oracle), units with P > 0.1: rule > 0.05; statistic 0.0642; 90% interval [0.0485, 0.1149]; verdict PASS
+  - C5a domain: |k - pixel| pooled iterated excess, high-D P <= 0.1: rule <= 0.05; statistic 0.0056; 90% interval [0.0039, 0.0732]; verdict PASS
+  - C5b domain: |k - pixel| pooled one-step excess, low-D: rule <= 0.05; statistic nan; 90% interval [nan, nan]; verdict UNDEFINED
+  - C6 mixture: max |coverage error|, low-D units: rule <= 0.03; statistic 0.0144; 90% interval [0.0072, 0.0339]; verdict PASS
+  - C6 mixture, high-D units (reported, not judged): rule -; statistic 0.1046; 90% interval [0.0992, 0.1132]; verdict reported
+  - C5 components: high-D P <= 0.1 iterated excess k 0.0064 [-0.0157, 0.0161], pixel 0.0120 [0.0018, 0.0675]; low-D one-step excess k 0.0003 [0.0012, 0.0202], pixel nan (empty corner).
+  - Secondary: Spearman(one-step excess, D_max x bias), units with D_max > 0.03: rule expected >= 0.5 (not a verdict); statistic 0.8160; n = 63
+- *Middle-D (reported, not judged):* pooled one-step excess 0.0221 [-0.0071, 0.0341]; pooled iterated excess 0.0063 [-0.0066, 0.0175].
+- *Above 10σ (descriptive; 11 groups in 6 units; median bias / one-step / iterated / oracle / floor):* HPb Gaussian 128 ℓ1 s = 2 (3 groups) 13.68 / 2.750 / 0.129 / 0.123 / 0.139; HPb Gaussian 128 PS s = 1 (1) 28.64 / 0.507 / 0.381 / 0.379 / 0.195; HPb lognormal 128 ℓ1 s = 2 (3) 12.47 / 2.424 / 0.223 / 0.231 / 0.135; HPm lognormal 128 ℓ1 t = 2.5 (2) 12.44 / 8.572 / 3.211 / 0.108 / 0.141; HPm lognormal 128 ℓ1 t = 3 (1) 11.25 / 7.614 / 2.931 / 0.202 / 0.141; HPb lognormal 128 PS s = 1 (1) 14.40 / 0.505 / 0.461 / 0.460 / 0.341.
+- *Counts.* Population 338 groups; 130 of 560 excluded at 3σ; 11 above 10σ. Non-finite values 0 (no unit isolated); NaN among the claim statistics: 1 (C5b, empty corner). Not converged: 2,421 of 22,400 D1 observations (HPm 2,156, HPb 172, HKm 93, HKt 0); iterations (D1) 299 / 11,418 / 5,668 / 1,688 / 3,327 after 1–5 corrections. Phase-1/phase-2 unit median bias equal to 4.4e-16. Projected mass (D1, mean): uncorrected 0.119 (HPb 0.527, HPm 0.030, k-space 0.0001), iterated 0.0002 (max 0.853). Sentinel (run after phase 2, not a rule): base simulator bitwise equal to M7's `m7.summaries_at` in all 8 cells. Warnings: 611 UserWarning lines (603 sbi "x% of samples drawn with reject_outside_prior=False lie outside the prior support", 8 "Capping max_sampling_batch_size"); none other.
+- *Note on the intervals (no change to any verdict):* the percentile intervals of C1 and the C5 low-D k component do not contain their point estimates (0.0003 against [0.0012, 0.0202]); the resampled group-mean norms are biased upward under resampling (norm of a noisy mean), which shifts a near-zero median excess upward. The point estimate decides, as registered.
+- Commits: opening a55080c; phase 1 daf6ae5; record 7a6530f.
+
+**§3m diagnostics: EXPLORATORY (post hoc, on the opened M7b held-out outputs; 31 Dec 2026; read-only, no simulation, no re-scoring).** `scripts/diagnostics/m7b_diag.py` reuses the driver's group construction and statistics and asserts that C2–C4 equal the record. Tables `results/summary/m7b_diag_{a_operator,b_gate,b_units,c_fallback,c_above10_groups}.csv`. User decision (31 Dec): one EXPLORATORY diagnostics round on the M7b record, then close M7b (merge --no-ff into main and tag m7b after review), then the write-up (M8).
+- *(a) Per operator (point [90% cluster interval], groups).*
+  - C2 (one-step excess, high-D, bias ≥ 2σ): HKm 0.335 [0.198, 0.398] (24), HKt 0.118 [0.015, 0.216] (20), HPb 0.639 [0.460, 0.659] (22), HPm 1.435 [1.165, 1.577] (38). Every operator carries the mechanism claim.
+  - C3 (iterated excess, high-D, P ≤ 0.1): HKm −0.006 [−0.021, 0.013] (63), HKt 0.036 [−0.021, 0.062] (20), HPb 0.003 [−0.006, 0.056] (22), HPm 0.040 [−0.012, 0.099] (28). All ≤ 0.05; HKt and HPm are close to the bar.
+  - C4 (iterated − oracle, P > 0.1): HKm 0.035 [−0.021, 0.058] (20; would not exceed 0.05), HPm 0.066 [0.066, 0.145] (37); HKt and HPb have no unit with P > 0.1 (NaN). The pooled C4 pass is carried by HPm.
+- *(b) Observable gate.* P_hat = D_max^5 × unit median b_hat, with b_hat = |θ_iter(final) − θ_none| (no truth needed). Units: P and P_hat agree in all 82 units with P (13 above 0.1, 69 below; Spearman 1.000). Groups: P_hat ≤ 0.1 → 169 meet iterated excess ≤ 0.05, 112 do not; P_hat > 0.1 → 21 meet, 36 do not. These counts are identical to the P gate. INFERRED: where the iterated correction reaches the truth, b_hat ≈ the uncorrected bias, so P_hat reproduces P. The group-level split is weak in both cases (most groups with P ≤ 0.1 that miss 0.05 are within noise; the registered claim is a pooled median).
+- *(c) Fallback* (one-step instead of iterated where P_hat_g = D_max^5 × b_hat_g > 0.1 or more than half the observations did not converge). Excess, as none / one-step / iterated / fallback / oracle:
+  - (i) units with P > 0.1, 57 groups (53 fall back): 3.075 / 0.860 / 0.127 / 0.860 / 0.003.
+  - (ii) above 10σ, 11 groups (3 fall back): 13.29 / 2.503 / 0.120 / 0.120 / 0.019. HPm lognormal ℓ1 (3 groups, all fall back): 11.31 / 7.558 / 2.790 / 7.558 / −0.001. HPb (8, none fall back): 13.49 / 2.387 / 0.084 / 0.084 / 0.058.
+  - C3 set (reference, 133 groups, none fall back): 1.568 / 0.117 / 0.009 / 0.009 / 0.001.
+  - **The fallback rule makes things worse:** the iterated template is better than one-step even where P > 0.1 and where it does not converge (0.127 against 0.860; HPm lognormal ℓ1 2.79 against 7.56). INFERRED: P > 0.1 marks units where the iteration stops short of the oracle (C4), not units where it diverges; falling back to one-step throws away most of the correction. A useful rule for those units would have to improve on the iterated result (more iterations failed on dev in stage 3b), not revert it.
+- NaN: (a) 2 statistics and 4 interval ends (C4 for HKt and HPb: no unit with P > 0.1); (b) and (c) none.
+- Item 0 (M7 deviation note, appended at the end of §3k): collapsed p* 28 of 30 (FAIL either way); collapsed mixture 0.0168, which would pass (recorded verdict unchanged).
+- Commits: diagnostics abb88c8.
+- Interpretation (technical lead, 31 Dec; INFERRED): P_hat > 0.1 marks an incomplete correction, not a harmful one; the iterated template beat one-step in every set of table c, including HPm lognormal l1 above 10 sigma (2.79 vs 7.56). Falling back to one-step is not recommended. P_hat agrees with P mostly because D_max^5 spans orders of magnitude, and D_max is computable before seeing data. C4 rests on HPm alone (HKm 0.035).
+- M7b CLOSED 31 Dec 2026: confirmatory record 7a6530f; diagnostics EXPLORATORY abb88c8.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
