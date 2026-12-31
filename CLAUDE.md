@@ -435,7 +435,7 @@ Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 
   - **The fallback rule makes things worse:** the iterated template is better than one-step even where P > 0.1 and where it does not converge (0.127 against 0.860; HPm lognormal ℓ1 2.79 against 7.56). INFERRED: P > 0.1 marks units where the iteration stops short of the oracle (C4), not units where it diverges; falling back to one-step throws away most of the correction. A useful rule for those units would have to improve on the iterated result (more iterations failed on dev in stage 3b), not revert it.
 - NaN: (a) 2 statistics and 4 interval ends (C4 for HKt and HPb: no unit with P > 0.1); (b) and (c) none.
 - Item 0 (M7 deviation note, appended at the end of §3k): collapsed p* 28 of 30 (FAIL either way); collapsed mixture 0.0168, which would pass (recorded verdict unchanged).
-- Commits: diagnostics (hash in the next line once committed).
+- Commits: diagnostics abb88c8.
 
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
