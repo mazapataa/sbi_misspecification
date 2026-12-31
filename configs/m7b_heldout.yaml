@@ -1,0 +1,41 @@
+# M7b held-out operators (CLAUDE.md sec. 3m). SEALED: SHA-256 in configs/m7b_heldout.sha256.
+# Parse only through scripts/run_m7b_heldout.py, which refuses unless the hash matches AND an opening line exists in sec. 3m.
+# Tests may hash this file but must not parse it. Written 30 Dec 2026; no operator has been run on any simulation.
+schema: m7b_heldout_v1
+experiment: m7b_heldout
+base_config: configs/m7_dev.yaml        # simulator, seeds, priors, theta0 (the five M7 theta0), NPE ensembles of M7, S, n_real
+dev_config: configs/m7b_dev.yaml        # D settings (K = 100, step 1 sigma, tags), observation tags, posterior seeds, as stage 2
+template_tag: 9000                      # new template tag: group g uses 9000 + g (one tag per group, every iteration and the oracle)
+placement: final map                    # pixel operators act on the map the summary sees (after exponentiation and mean normalisation for
+                                        # lognormal fields), as M7 reading I-2; k-space operators act on ln P of the map's own theta
+operators:
+  HKt:
+    domain: k
+    type: dlnP_tanh                     # Delta ln P = a tanh(ln(k / k0) / width)
+    k0: 0.7
+    width: 0.4
+    strengths: [0.05, 0.1, 0.2, 0.4]    # a
+  HKm:
+    domain: k
+    type: dlnP_gauss_lnk                # Delta ln P = a exp(-(ln k - ln kc)^2 / (2 width^2)), kc = kc0 exp(beta_n (n - n0))
+    kc0: 1.0
+    width: 0.3
+    beta_n: 1.5
+    n0: 2.0
+    strengths: [0.05, 0.1, 0.2, 0.4]    # a
+  HPb:
+    domain: pixel
+    type: binomial_smooth               # separable binomial [1, 2, 1] / 4 along both axes, periodic boundary, s passes
+    strengths: [1, 2, 4]                # s
+  HPm:
+    domain: pixel
+    type: bright_mask                   # pixels with x > u set to the map mean computed before masking; u = mu0 + t sigma0
+    strengths: [3.0, 2.5, 2.0]          # t
+    # mu0, sigma0: pooled pixel mean and s.d. of 200 BASE final maps at theta = (0, 2) (msbi.m7b.final_maps, tag 7600), per field x N;
+    # computed from base maps only, never with the operator.
+    mu0:
+      gaussian: {64: -9.54097911787244e-19, 128: -1.7347234759768072e-19}
+      lognormal: {64: 1.0, 128: 1.0}
+    sigma0:
+      gaussian: {64: 0.7932398855545362, 128: 0.8717973839521944}
+      lognormal: {64: 0.9160974020947078, 128: 1.0545459621191937}

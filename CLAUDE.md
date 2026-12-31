@@ -354,6 +354,41 @@ M7 CLOSED 29 Dec 2026: confirmatory verdicts in Part B record (251b5b6); diagnos
 - NaN: 0 everywhere (units table, Pt per-observation errors and group residuals, edge distances).
 - Commits: stage 3 fc2ba59.
 
+## 3m. M7b registration
+
+**User decisions (30 Dec, logged): 2x2 design by measured D; remedy claim limited by P = D_max^T x bias <= 0.1 and bias <= 10 sigma, units outside registered as predicted failures.** Technical-lead choice (engineering, dev-tuned): T = 5 (stage 3b: more iterations make Pt worse).
+
+**Registration (verbatim, 30 Dec 2026, before any held-out operator was run):**
+
+Units: operator x strength x summary (ps, l1) x field (gaussian, lognormal) x N (64, 128); the five M7 theta0; D1 groups and matched A1 copies with the same counts and seeds scheme as stage 2; the NPE ensembles of M7. Amplitude-free copies are collapsed to one group per distinct condition.
+Population: D1 groups included at 3 sigma (M7 rule) with uncorrected bias in [0.5, 10] sigma. Groups above 10 sigma are reported descriptively.
+Floor: cell-matched (matched-A1 residual of the same unit). Excess = residual - cell floor. Unit statistic = median over its groups; pooled statistic = median over groups in the stated set.
+Remedies: one-step (theta_ref = posterior mean), iterated (K = 5, T = 5, stop at 0.1 sigma, one template seed per group across iterations, non-converged use the last iterate), oracle (diagnostic only).
+Opening, two phases: (1) after the seal check, compute D_max (stage-1 D function, K = 100, step 1 sigma, max over the five theta0) for every unit and commit the classification (low <= 0.03, high >= 0.1, middle otherwise) and P = D_max^5 x unit median bias BEFORE any residual is computed; (2) evaluate.
+Claims (point estimate decides; cluster-bootstrap 90% interval over (unit, theta0, realization) reported):
+C1 low-D control: pooled one-step excess over low-D units <= 0.05.
+C2 mechanism: pooled one-step excess over high-D units, groups with bias >= 2 sigma, > 0.05.
+C3 remedy: pooled iterated excess over high-D units with P <= 0.1 <= 0.05.
+C4 limit: pooled (iterated - oracle) over units with P > 0.1 > 0.05; UNDEFINED if there are none.
+C5 domain: |k-space - pixel| difference of pooled iterated excess within high-D P <= 0.1 units <= 0.05, and of pooled one-step excess within low-D units <= 0.05; UNDEFINED where a corner is empty.
+C6 mixture: equal-weight mixture with the iterated template, max |coverage error| over pi and both levels, low-D units <= 0.03. High-D reported, not judged.
+Secondary (not a verdict): Spearman(one-step excess, D_max x bias) over units with D_max > 0.03; expected >= 0.5.
+Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 1e-4 acceptance rule, isolate and count, secondary table). Verdicts are final; anything later is EXPLORATORY.
+
+**Sealed operators:** `configs/m7b_heldout.yaml` (HKt, HKm k-space; HPb, HPm pixel, on the final map), SHA-256 `582ef0280fef165e762a2a130e3a58cc9b39d2bc3d3b1ff60021187247b2d17c` (`configs/m7b_heldout.sha256`). Template tag 9000. HPm's mu0 and sigma0 were computed from 200 base maps at (0, 2) only (pooled pixel mean and s.d., `msbi.m7b.final_maps`, tag 7600); no operator was run on any simulation.
+
+**Implementation of the registration (driver `scripts/run_m7b_heldout.py`, 30 Dec 2026; for the user to accept before opening):**
+- Seal: the driver parses the sealed file only if its hash matches AND this section contains a line beginning with `**M7b sealed file opened` (the opening line, to be written with the UTC time and HEAD at opening). Phase 2 refuses unless `results/summary/m7b_<set>_phase1.csv` is tracked and unchanged since its commit.
+- Unit median bias (for P) = median over the unit's population groups; a unit without population groups gets no P and enters no claim (counted). Classification uses D_max.
+- Floor of a unit = median over its five theta0 of the matched-A1 `none` group-mean bias norm (all five theta0). Group excess = group residual − unit floor; C4 uses per-group (iterated − oracle).
+- Cluster bootstrap: B = 1000, 90% percentile; the 40 realizations of each (unit, theta0) group are resampled with replacement, the matched A1 copy with the same indices.
+- C5 is reported as two parts (C5a high-D P <= 0.1 iterated; C5b low-D one-step), each with its own verdict; a part is UNDEFINED if a k-space or pixel corner is empty.
+- C6: pairs (D1 observation, matched A1 copy) of the population groups of low-D units; pi in {0, 0.25, 0.5, 0.75, 1}; the mixture uses the template of the last correction.
+- Secondary Spearman: per unit, one-step excess (median over its population groups) against D_max × unit median bias.
+- Sampling: the posteriors are the M7 ensembles' raw samples projected onto the box (M7 Part A convention). No rejection sampling, so the exact failure cache and the 1e-4 acceptance rule cannot trigger; a unit with non-finite output is isolated, counted and listed (secondary), and left out of the claims. The projected (leaked) mass is recorded per observation for the uncorrected and the iterated posterior.
+- Amplitude-free copies: none of the four operators is amplitude-free (every strength is a distinct condition), so no collapse is needed.
+- Template seeds: group g of a (field, N, summary) job uses tag 9000 + g, g = 5 × (unit index in the job's full unit list) + theta0 index + 1.
+
 ## 4. How the repository works: notebooks first, heavy work in scripts
 
 - **Notebooks are the narrative.** Each notebook explains the idea with text and equations, runs light computations inline, and **loads** heavy results from `results/`. It must run top to bottom in under about 2 minutes on the user's machine.
