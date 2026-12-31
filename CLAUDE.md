@@ -375,6 +375,8 @@ C6 mixture: equal-weight mixture with the iterated template, max |coverage error
 Secondary (not a verdict): Spearman(one-step excess, D_max x bias) over units with D_max > 0.03; expected >= 0.5.
 Middle-D units: reported, not judged. Sampling failures: M7 rules (exact cache, 1e-4 acceptance rule, isolate and count, secondary table). Verdicts are final; anything later is EXPLORATORY.
 
+**M7b sealed file opened 2026-12-31T01:59:36Z, HEAD 2bde268693d722918b49970cd87ed18ff15af31d, seal check passed** (sha256 582ef0280fef165e762a2a130e3a58cc9b39d2bc3d3b1ff60021187247b2d17c; pytest 390 passed; user decision 30 Dec: registration and implementation notes accepted).
+
 **Sealed operators:** `configs/m7b_heldout.yaml` (HKt, HKm k-space; HPb, HPm pixel, on the final map), SHA-256 `582ef0280fef165e762a2a130e3a58cc9b39d2bc3d3b1ff60021187247b2d17c` (`configs/m7b_heldout.sha256`). Template tag 9000. HPm's mu0 and sigma0 were computed from 200 base maps at (0, 2) only (pooled pixel mean and s.d., `msbi.m7b.final_maps`, tag 7600); no operator was run on any simulation.
 
 **Implementation of the registration (driver `scripts/run_m7b_heldout.py`, 30 Dec 2026; for the user to accept before opening):**
