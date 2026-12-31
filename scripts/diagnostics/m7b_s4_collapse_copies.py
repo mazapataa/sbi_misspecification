@@ -7,6 +7,9 @@ applied only to the H1/H2/CNN tables. So each pixel condition (cell, theta0) cou
 This script recomputes the pooled residual (verdict population: included at 3 sigma, uncorrected bias >= 0.5 sigma) with the copies
 collapsed to one group per (cell, theta0, profile), two ways: (i) keep m = 1.0 (the dedupe rule of the H1/H2/CNN tables); (ii) the mean of
 the five copies' group norms. Also per profile x stratum for ref = post and ref = true (table h), and per profile x summary x field (m7b a).
+Also (added 31 Dec 2026) the p* row (groups (cell, profile, m) with gain >= 0.3 at K = 5, inside [0.4, 0.6]) and the p = 0.5 mixture row
+(max |coverage error| over pi and level, max-over-pi losses) with the pixel copies collapsed to m = 1.0, using the confirmatory definitions
+copied in m7_partB_diagnostics (pstar_summary, mix_stats).
 
     python scripts/diagnostics/m7b_s4_collapse_copies.py  ->  results/summary/m7b_s4_0_collapsed.csv
 """
@@ -62,12 +65,25 @@ def main():
                     if len(q):
                         rows.append(dict(label=LABEL, variant=name, table="m7b_a", profile=p, summary=s_, field=f, stratum="all", n_groups=len(q),
                                          residual_post=q.corr_norm.median(), residual_true=q.corr_true.median(), floor=floor))
+    # p* and mixture rows: as registered and collapsed (pixel profiles: m = 1.0 only)
+    import make_m7_summary as M
+    ps, mix = M.pstar_tables(t), D.load_mix()
+    for name, keep in (("as registered (copies per amplitude)", lambda df: df),
+                       ("collapsed: m = 1.0 only", lambda df: df[~df.profile.isin(PIX) | (df.amp == 1.0)])):
+        q = D.pstar_summary(keep(ps))
+        rows.append(dict(label=LABEL, variant=name, table="pstar", profile="all", summary="all", field="all", stratum="all", n_groups=q["n_groups"],
+                         pstar_inside=q["n_inside"], pstar_min=q["pstar_min"], pstar_median=q["pstar_median"], pstar_max=q["pstar_max"], rule_pass=q["pass_rule"]))
+        m_ = D.mix_stats(keep(mix))
+        rows.append(dict(label=LABEL, variant=name, table="mix50", profile="all", summary="all", field="all", stratum="all", n_groups=int(len(keep(mix))),
+                         mix_max_abs_cov_err=m_["max |coverage error|"], mix_loss_none=m_["max-over-pi loss none"], mix_loss_corr=m_["max-over-pi loss corr"],
+                         mix_loss_mix50=m_["max-over-pi loss mix50"], mix_difference=m_["difference"], rule_pass=m_["pass_rule"]))
     out = pd.DataFrame(rows)
     out.to_csv(ROOT / "results" / "summary" / "m7b_s4_0_collapsed.csv", index=False)
     pd.set_option("display.width", 250, "display.max_rows", 300)
     print(out[out.table == "v_resid"].drop(columns=["label", "table", "profile", "summary", "field", "stratum"]).round(4).to_string(index=False))
     h = out[(out.table == "h") & (out.stratum == "all")].pivot(index="profile", columns="variant", values=["n_groups", "residual_post", "residual_true"])
     print(h.round(3).to_string())
+    print(out[out.table.isin(["pstar", "mix50"])].dropna(axis=1, how="all").drop(columns=["label", "profile", "summary", "field", "stratum"]).round(4).to_string(index=False))
 
 
 if __name__ == "__main__":

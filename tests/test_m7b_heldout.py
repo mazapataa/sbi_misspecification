@@ -24,11 +24,15 @@ def _root(tmp_path, opening, tamper=False):
     return tmp_path
 
 
-def test_real_seal_hash_matches_and_the_file_stays_closed_without_an_opening_line(monkeypatch):
+def test_real_seal_hash_matches_and_a_copy_without_an_opening_line_stays_closed(tmp_path, monkeypatch):
+    """The file was opened on 31 Dec 2026 (opening line in sec. 3m): the real seal check passes on the hash alone (no parse); a copy of the
+    root without the opening line must still refuse before any parse."""
     monkeypatch.setattr(H.yaml, "safe_load", lambda *a, **k: pytest.fail("the sealed file was parsed"))
-    assert H.opening_line(ROOT) is None
+    assert H.opening_line(ROOT) is not None
+    assert H.check_seal(ROOT) == "582ef0280fef165e762a2a130e3a58cc9b39d2bc3d3b1ff60021187247b2d17c"
+    r = _root(tmp_path, opening=False)
     with pytest.raises(H.SealError, match="opening line"):
-        H.load_heldout(ROOT)
+        H.load_heldout(r)
 
 
 def test_seal_refuses_a_tampered_file_even_with_an_opening_line(tmp_path, monkeypatch):

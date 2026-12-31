@@ -1,0 +1,13 @@
+label,operator,domain,claim,n_groups,stat,ci90_lo,ci90_hi,would_meet_rule,rule
+EXPLORATORY (post hoc; opened M7b held-out outputs),HKm,k,C2,24,0.33514048236121136,0.19775496076999288,0.3982870189380065,True,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HKm,k,C3,63,-0.005607835824578772,-0.020617707108238983,0.013110308346289838,True,<= 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HKm,k,C4,20,0.03452956657895592,-0.020975156509033064,0.05782000255974368,False,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HKt,k,C2,20,0.11766966103582203,0.01514485644381448,0.21595382117156303,True,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HKt,k,C3,20,0.0362946252366286,-0.02048879441938943,0.06145070162380779,True,<= 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HKt,k,C4,0,,,,,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HPb,pixel,C2,22,0.6393685912010303,0.45989212878405167,0.6594379489431837,True,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HPb,pixel,C3,22,0.003223293479388073,-0.0062642750080819124,0.05621975101027772,True,<= 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HPb,pixel,C4,0,,,,,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HPm,pixel,C2,38,1.4346659413052558,1.1646621340108425,1.576486817568241,True,> 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HPm,pixel,C3,28,0.03962925589657389,-0.01192214036896771,0.09882505841231351,True,<= 0.05
+EXPLORATORY (post hoc; opened M7b held-out outputs),HPm,pixel,C4,37,0.06568212200885978,0.0658794225959445,0.14460267364780222,True,> 0.05

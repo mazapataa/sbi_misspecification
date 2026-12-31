@@ -1,0 +1,6 @@
+label,set,n_groups,n_fell_back,excess_none,excess_onestep,excess_iter,excess_fallback,excess_oracle
+EXPLORATORY (post hoc; opened M7b held-out outputs),(i) population groups of units with P > 0.1,57,53,3.074724717047456,0.8603853373049153,0.12682106871837726,0.8603853373049153,0.0032250082661524626
+EXPLORATORY (post hoc; opened M7b held-out outputs),(ii) all groups above 10 sigma (included at 3 sigma),11,3,13.291009653710843,2.502558979264633,0.11961530730845216,0.11961530730845216,0.018489867261549248
+EXPLORATORY (post hoc; opened M7b held-out outputs),"(ii) above 10 sigma, HPm lognormal l1",3,3,11.3103117535504,7.55794697353303,2.7896643481284387,7.55794697353303,-0.0012538053065024035
+EXPLORATORY (post hoc; opened M7b held-out outputs),"(ii) above 10 sigma, HPb",8,0,13.487592045197982,2.3868862865300597,0.08376583456824195,0.08376583456824195,0.057638251233524715
+EXPLORATORY (post hoc; opened M7b held-out outputs),reference: population groups of high-D units with P <= 0.1 (the C3 set),133,0,1.5681526519250077,0.11724501557744713,0.008680971304228388,0.008680971304228388,0.000866423666827626
