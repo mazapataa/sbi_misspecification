@@ -332,7 +332,7 @@ The starting point is the ranking in the M8 P4 brief. Every number was checked a
    - C3 PASS, 0.0087 [−0.0050, 0.0273];
    - C5a PASS, 0.0056;
    - C6 PASS, 0.0144;
-   - C4 passes marginally, 0.0642 against > 0.05, with interval [0.0485, 0.1149] reaching below the bar. It rests on one operator, HPm (EXPLORATORY, `results/summary/m7b_diag_a_operator.csv`);
+   - C4 passes marginally, 0.0642 against > 0.05, with interval [0.0485, 0.1149] reaching below the bar (`results/summary/m7b_heldout_phase2_claims.csv`). It rests on one operator, HPm (EXPLORATORY, `results/summary/m7b_diag_a_operator.csv`);
    - C5b is UNDEFINED (empty corner).
 2. **M7: the same failure was seen first on the held-out family** (template-corrected residual 0.278 against 0.210, FAIL; `results/summary/m7_partB_verdicts_dev_heldout.csv`). It was diagnosed post hoc with the oracle reference point, residual 0.278 → 0.187, concentrated in the pixel families (EXPLORATORY; `results/summary/m7_partB_diag_h_oracle_ref.csv`). That diagnosis motivated M7b.
 3. **WP1/H1: realistic discrepancies are mostly absorbed.**
@@ -343,7 +343,7 @@ The starting point is the ranking in the M8 P4 brief. Every number was checked a
 4. **WP2/H2: paired templates predict the absorbed bias at K ≤ 5.**
    - Accuracy passes: map (b) band median at K = 1 is 0.032 dev and 0.056 held-out (`results/summary/m4b_median_error.csv`, `results/summary/m7_partB_verdicts_dev_heldout.csv`).
    - Map (b) beats Fisher but not the direct estimate, so the comparative clause is not met. Dev map (b) − direct at K = 25 is +0.0027 [+0.0020, +0.0034] (`results/summary/m4_paired_difference.csv`).
-   - Unpaired templates are noise-limited: best K = 5 band median 0.886 dev and 1.009 held-out (same sources).
+   - Unpaired templates are noise-limited: best K = 5 band median 0.886 dev and 1.009 held-out (`results/summary/m4b_median_error.csv`, `results/summary/m7_partB_verdicts_dev_heldout.csv`).
 5. **The mixture.**
    - p = 0.5 is calibrated where harm and gain mirror each other: M7 dev 0.0051; M7b low-D C6 0.0144, PASS.
    - At high D, calibration is not restored (M7b high-D 0.1046, reported, not judged) even where the point estimate is (C3 0.0087).
