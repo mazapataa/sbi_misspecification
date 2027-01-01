@@ -63,10 +63,10 @@ C = [
     ("kennedy2001", "doi", "10.1111/1467-9868.00294", "Kennedy", 2001, "Bayesian calibration of computer models", "task list", "", "Introduction (model discrepancy)"),
     ("brynjarsdottir2014", "doi", "10.1088/0266-5611/30/11/114007", "Brynjarsdóttir", 2014, "Learning about physical parameters: the importance of model discrepancy", "task list", "read in full (user's PDF, author manuscript of 9 June 2014)", "Introduction; WP1 note (absorbed discrepancy)"),
     ("eifler2015", "doi", "10.1093/mnras/stv2000", "Eifler", 2015, "", "task list", "read §2.2", "Remedies (baryonic templates)"),
-    ("villaescusanavarro2021", "doi", "10.3847/1538-4357/abf7ba", "Villaescusa-Navarro", 2021, "", "task list", "", "Introduction; outlook (CAMELS)"),
-    ("villaescusanavarro2022", "arxiv", "2109.10915", "Villaescusa-Navarro", 2022, "The CAMELS Multifield Dataset", "task list", "", "Outlook (transfer to simulations)"),
+    ("villaescusanavarro2021", "doi", "10.3847/1538-4357/abf7ba", "Villaescusa-Navarro", 2021, "", "task list", "abstract (Crossref, M8 P6)", "Introduction; outlook (CAMELS)"),
+    ("villaescusanavarro2022", "doi", "10.3847/1538-4365/ac5ab0", "Villaescusa-Navarro", 2022, "The CAMELS Multifield Data Set", "task list; published DOI found in M8 P6b", "abstract (arXiv page, M8 P6)", "Outlook (transfer to simulations)"),
     ("villaescusanavarro2021robust", "arxiv", "2109.10360", "Villaescusa-Navarro", None, "", "task list", "read (cross-suite results)", "Introduction (cross-suite robustness)"),
-    ("schneider2015", "arxiv", "1510.06034", "Schneider", 2015, "", "task list", "", "Remedies (baryonification)"),
+    ("schneider2015", "arxiv", "1510.06034", "Schneider", 2015, "", "task list", "abstract (arXiv page, M8 P6)", "Remedies (baryonification)"),
     ("tejerocantero2020", "doi", "10.21105/joss.02505", "Tejero-Cantero", 2020, "", "task list", "", "Methods (software)"),
     ("papamakarios2016", "arxiv", "1605.06376", "Papamakarios", 2016, "", "task list", "", "Methods (NPE)"),
     ("greenberg2019", "arxiv", "1905.07488", "Greenberg", 2019, "", "task list", "", "Methods (NPE)"),
@@ -75,8 +75,19 @@ C = [
     ("wehenkel2024", "arxiv", "2405.08719", "Wehenkel", 2024, "", "task list", "read §2", "Related work (robust NPE with calibration set)"),
     ("yao2018", "doi", "10.1214/17-BA1091", "Yao", 2018, "", "task list", "read §1.1", "Remedies (mixture of posteriors)"),
     # added in M8 P3b (technical lead): no claimed author; checked on Crossref by title and year
-    ("pranjal2025", "doi", "10.1088/1475-7516/2025/03/041", "", 2025, "Impact of cosmology dependence of baryonic feedback in weak lensing", "technical lead (M8 P3b)", "not read",
+    ("pranjal2025", "doi", "10.1088/1475-7516/2025/03/041", "", 2025, "Impact of cosmology dependence of baryonic feedback in weak lensing", "technical lead (M8 P3b)", "abstract (Crossref, M8 P6); full text not read",
      "08 (must be read before any novelty statement)"),
+    # added in M8 P6b (technical lead): iterated / simulation-based bias correction, for 08 "Relation to iterated bias correction"
+    ("kuk1995", "doi", "10.1111/j.2517-6161.1995.tb02035.x", "Kuk", 1995,
+     "Asymptotically unbiased estimation in generalized linear models with random effects", "technical lead (M8 P6b)",
+     "abstract (Crossref, M8 P6b)", "08 (relation to iterated bias correction)"),
+    ("guerrier2019", "doi", "10.1080/01621459.2017.1380031", "Guerrier", 2019, "Simulation-based bias correction methods for complex models",
+     "technical lead (M8 P6b)", "not read: no abstract on Crossref; publisher page refused the request (HTTP 403); no arXiv version found by title",
+     "08 (relation to iterated bias correction)"),
+    ("gourieroux2000", "doi", "10.1017/cbo9780511751981.018", "Gourieroux", 2000, "Calibration by simulation for small sample bias correction",
+     "novelty_search.csv (query 9, rank 5); technical lead (M8 P6b)",
+     "not read: no abstract on Crossref; Cambridge Core: 'A summary is not available for this content'",
+     "08 (relation to iterated bias correction)"),
 ]
 
 # arXiv records verified by the technical lead via the arXiv API on 1 Jan 2027 (export.arxiv.org is unreachable from this
@@ -259,6 +270,8 @@ def main():
         if meta.get("tl"):
             astr = meta["authors"][0][0] + "; et al. (first author only; title as supplied, possibly a prefix)"
             notes.insert(0, TL_NOTE)
+        if key == "villaescusanavarro2022":
+            notes.append("arXiv:2109.10915 (first version 2021)")
         if key == "pranjal2025":
             notes.append("Crossref splits the first author as family 'R.S.', given 'Pranjal' (i.e. Pranjal R.S.)")
         r.update(status=status, authors=astr, year=meta["year"], title=meta["title"], venue=meta["venue"], url=url, notice=meta["notice"],
