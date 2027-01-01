@@ -1,0 +1,5 @@
+F8. M7b held-out units: excess residual over the unit's cell-matched floor (median over the unit's population groups) for the one-step, iterated and oracle template corrections, against the gate P = D_max^5 x unit median bias.
+Dashed: P = 0.1 (the registered gate); dotted: excess 0.05 (the C3 bar). y axis symlog (linear within +-0.05).
+Units with a P: 82 of 112 (HKm 28, HKt 31, HPb 6, HPm 17); with P > 0.1: 13. Units without population groups have no P and are not shown.
+Oracle excess = iter_excess - iter_minus_oracle (both from the CSV).
+Source: results/summary/m7b_heldout_phase2_units.csv. Label: confirmatory (held-out record; per-unit values are descriptive, the verdicts are the pooled claims of F7).

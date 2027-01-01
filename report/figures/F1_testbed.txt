@@ -1,0 +1,6 @@
+F1. Testbed (illustrative; maps drawn in scripts/report/make_figures.py from src/msbi with seed 20261231, not a saved result).
+Left: one Gaussian random field with P(k) = A (k/k0)^-n at theta0 = (0, 2) (k0 = 1), N = 128, pixel 0.4 (configs/wp2_npe.yaml), L = 51.2.
+Middle: the per-map normalised lognormal field x = exp(g)/mean(exp(g)) built from the same g (fields.lognormal_from_gaussian). Colour scale: mean +- 3 s.d. of the map.
+Right: binned power spectra (mean +- 1 s.d. over 200 maps; 17 merged lattice bins over [2 k_f, 5], k_f = 2 pi / L) of g and of x - 1, with the model spectrum (dashed).
+Axes: k in inverse length units of the map (pixel = 0.4); P(k) in the normalisation of fields.binned_power.
+Label: illustrative (dev).

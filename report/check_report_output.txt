@@ -1,0 +1,43 @@
+[1] NUMBERS: 644 decimal numbers checked on 246 lines that cite a CSV; 29 of them not in the CSV but found verbatim in CLAUDE.md on a line that cites it (record-sourced); 0 mismatches
+[2] CITATIONS: 22 distinct keys cited; 49 .bib entries; 0 problems
+[3] LINKS: 49 URLs, one HEAD each; 31 OK, 18 REFUSED (recorded), 0 FAILED; relative links missing: 0
+    REFUSED 403: https://doi.org/10.1073/pnas.1912789117
+    REFUSED 403: https://doi.org/10.1080/01621459.2017.1380031
+    REFUSED 403: https://doi.org/10.1088/0266-5611/30/11/114007
+    REFUSED 403: https://doi.org/10.1088/1475-7516/2025/03/041
+    REFUSED 403: https://doi.org/10.1088/1475-7516/2025/08/004
+    REFUSED 403: https://doi.org/10.1088/2632-2153/ae107d
+    REFUSED 403: https://doi.org/10.1093/mnras/248.1.1
+    REFUSED 403: https://doi.org/10.1093/mnras/stab526
+    REFUSED 403: https://doi.org/10.1093/mnras/stv2000
+    REFUSED 403: https://doi.org/10.1103/gypc-sqnx
+    REFUSED 403: https://doi.org/10.1111/1467-9868.00294
+    REFUSED 403: https://doi.org/10.1111/j.1365-2966.2008.13880.x
+    REFUSED 403: https://doi.org/10.1111/j.2517-6161.1995.tb02035.x
+    REFUSED 403: https://doi.org/10.1111/rssb.12158
+    REFUSED 403: https://doi.org/10.1111/rssb.12356
+    REFUSED 403: https://doi.org/10.3847/1538-4357/abf7ba
+    REFUSED 403: https://doi.org/10.3847/1538-4357/adec78
+    REFUSED 403: https://doi.org/10.3847/1538-4365/ac5ab0
+[4] FIGURES: 15 embedded; 0 missing
+[5] EXPLORATORY: 0 verdict sentences carry an EXPLORATORY-only number without the label
+[6] PRIORITY WORDS (manual review; not a failure): 17 sentences
+    line 20: The M7b opening had two committed phases: classification first, residuals second.
+    line 50: The proposed first test is with CAMELS hydrodynamic and N-body maps.
+    line 497: It takes the first $\mathrm{round}(pS)$ samples of $q_c$ and $S - \mathrm{round}(pS)$ of $q$; the HPD credibility uses the mixture density.
+    line 970: - first the ±0.5 prior runs, then the wide-prior retraining `wp2npe2`.
+    line 1436: Confirmatory (held-out) results come first within each item;
+    line 1446: **M7: the same failure was seen first on the held-out family** (template-corrected residual 0.278 against 0.210, FAIL; `results/summary/m7_partB_verdicts_dev_heldout.csv`).
+    line 1521: **Post-fix M5 seed roles.** The first M5 run (commit 32515d8) had 3 CPU seeds as primary and 3 MPS seeds as supplementary.
+    line 1568: - *Side problem (CLAUDE.md §3k).* The first Part A launch was killed and its four orphaned workers were stopped by PID.
+    line 1577: - *Source.* CLAUDE.md §3k, first abort (29 Dec 2026, 23:46:55Z).
+    line 1725: Is the iterated template new? See `report/novelty_search.csv`; any overlap must be discussed.
+    line 1727: The other "possibly overlapping" hits of topic (b) stay in `report/novelty_search.csv`.
+    line 1760: - [@gourieroux2000] (Gourieroux, Renault and Touzi, the chapter "Calibration by simulation for small sample bias correction" in *Simulation-based Inference in Econometrics*, 2000; found in `report/novelty_search.csv`, qu
+    line 1800: **Registration.** Predictions are registered first, as in M7b (section 4.4): the gate P̂, the residual against a cell-matched floor, and coverage.
+    line 1841: - Read [@pranjal2025] in full before any novelty or baryon statement is finalised.
+    line 1870: **References and novelty.**
+    line 1875: - The novelty search was recorded, not concluded (`report/novelty_search.csv`; commit 6851665).
+    line 1944: *A new method to quantify the effects of baryons on the matter power spectrum*. arXiv:1510.06034. <https://arxiv.org/abs/1510.06034>
+
+RESULT: ALL CHECKS PASS

@@ -1,0 +1,7 @@
+F4. NPE calibration: HPD coverage against nominal level.
+Panels 1-8 (one per field x N x summary): lines = per-seed coverage curves on each NPE's held-in test set (1000 prior-drawn simulations; report/data/F4_coverage_curves.csv, exported from the run arrays results/wp2npe2/*/arrays.npz with their SHA-256 in its header); black points = the 3-seed ensemble at 68% and 95% on 5000 fresh prior-drawn simulations, +- 2 binomial s.e. (committed: results/summary/npe_ensemble.csv).
+Panel 9: the normalised-map CNN, per seed, at 68% and 95% on 5,000 fresh simulations (results/summary/m5_norm_cnn_coverage_mps.csv, results/summary/m5_norm_cnn_coverage_cpu.csv).
+Grey band: +- 0.02 (the M3 ensemble criterion, CLAUDE.md sec. 3c); dashed: the diagonal.
+Ensemble pooled offset: HPD68 +0.0030, HPD95 +0.0006; configurations outside +-0.02: 1 of 8 (largest |HPD68 - 0.68|: gaussian N = 128 ps, 0.708).
+CNN HPD68 per seed: mps_seed0 0.700, mps_seed1 0.712, mps_seed2 0.670, MPS 3-seed mixture 0.738, cpu_seed0 0.683.
+Label: dev (M3, M5 after the m5-fix rerun).
