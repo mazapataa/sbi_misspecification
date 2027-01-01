@@ -1,0 +1,5 @@
+F5. M7 held-out remedy: residual bias of the template-corrected posterior (K = 5) per held-out profile and uncorrected-bias stratum, with theta_ref = the uncorrected posterior mean (one step, red; the registered remedy) and theta_ref = the true theta (oracle, blue; a diagnosis, not a remedy).
+Dashed: pooled matched-A1 floor 0.160; dotted: floor + 0.05 (the registered bar). Empty strata have no groups (n = 0).
+Population: D1 groups included at 3 sigma with uncorrected bias >= 0.5 sigma (546 groups; amplitude-free pixel copies counted once per amplitude, as in the registered analysis). Pooled residual: one-step 0.278, oracle 0.187. pixel_window: 0.665 -> 0.137; sparse_artifacts: 0.272 -> 0.187.
+Axes: stratum of the group's uncorrected bias norm (posterior-s.d. units); residual bias norm (posterior-s.d. units, log).
+Source: results/summary/m7_partB_diag_h_oracle_ref.csv. Label: EXPLORATORY (post hoc on the opened M7 held-out family; the confirmatory verdict is FAIL, results/summary/m7_partB_verdicts_dev_heldout.csv).

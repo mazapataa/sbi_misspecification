@@ -1,0 +1,6 @@
+F3. WP2 influence-map accuracy with paired (common-seed) templates: median relative error of the predicted bias against K, on the 0.1-1 sigma band, for map (b) (finite-difference Jacobian), direct (the NPE applied to the K paired runs) and Fisher (F^-1 J^T C^-1 Delta_hat).
+Error bars: 95% bootstrap intervals over cases (lo, hi). Dashed: the H2 pass bar 0.25 (fail above 0.5; configs/thresholds.yaml). Points are offset slightly in K for legibility.
+NPE (PS and l1; Gaussian and lognormal): 799 band cases; median error at K = 1: map (b) 0.032, direct 0.032, Fisher 0.034.
+CNN (3 MPS seeds pooled): 332 band cases; median error at K = 1: map (b) 0.072, direct 0.035, Fisher 0.098.
+Axes: K (log); relative error (log, dimensionless). Sources: results/summary/m4b_median_error.csv (design = paired, subset = band; Gaussian and lognormal cells after the m5-fix rerun), results/summary/m5fix_wp2_cnn_median_error.csv (subset = band, set = primary).
+Label: dev (M4, M5). The held-out H2 values are in results/summary/m7_partB_verdicts_dev_heldout.csv.

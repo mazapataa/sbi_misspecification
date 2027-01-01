@@ -1,0 +1,5 @@
+F2. WP1 detectability: gamma^2 = lambda / max_k b_k^2 against area for the smooth suppression profiles S1-S5, by field type (rows) and summary (columns: power spectrum, peak counts, wavelet l1).
+Points: point estimates; bands: 95% bootstrap intervals (gamma2_lo, gamma2_hi). Dashed: the requirement 130 (beta = 0.5); dotted: 280 (beta = 0.9) (configs/thresholds.yaml).
+x axis: N (pixels per side, L = 0.4 N), log2; y axis: gamma^2, log scale, dimensionless.
+Cells: 120 (profile x N per panel: 20-20). Largest upper limit over S1-S5: 4.39 (S5, lognormal, ps, N = 256), far below 130.
+Source: results/summary/wp1_geometry_all.csv. Label: dev (DP1 evidence; the held-out values are in results/summary/m7_partB_diag_e_h1_gamma2.csv).

@@ -1,0 +1,10 @@
+F7. M7b confirmatory held-out claims: point estimate (black) with the 90% cluster-bootstrap percentile interval (B = 1000 over (unit, theta0, realization)), and the registered bar (red line; the point estimate decides).
+C1: 0.0003 [0.0012, 0.0202], rule <= 0.05, PASS
+C2: 0.4751 [0.4377, 0.5650], rule > 0.05, PASS
+C3: 0.0087 [-0.0050, 0.0273], rule <= 0.05, PASS
+C4: 0.0642 [0.0485, 0.1149], rule > 0.05, PASS
+C5a: 0.0056 [0.0039, 0.0732], rule <= 0.05, PASS
+C5b: nan [nan, nan], rule <= 0.05, UNDEFINED
+C6: 0.0144 [0.0072, 0.0339], rule <= 0.03, PASS
+Population: 338 groups. Each row has its own x scale. The C1 interval does not contain its point estimate: resampled group-mean norms are biased upward near zero (see report section 3.7).
+Source: results/summary/m7b_heldout_phase2_claims.csv. Label: confirmatory (held-out; final).
