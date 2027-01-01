@@ -1,6 +1,6 @@
 [1] NUMBERS: 644 decimal numbers checked on 246 lines that cite a CSV; 29 of them not in the CSV but found verbatim in CLAUDE.md on a line that cites it (record-sourced); 0 mismatches
 [2] CITATIONS: 22 distinct keys cited; 49 .bib entries; 0 problems
-[3] LINKS: 49 URLs, one HEAD each; 30 OK, 19 REFUSED (recorded), 0 FAILED; relative links missing: 0
+[3] LINKS: 49 URLs, one HEAD each; 31 OK, 18 REFUSED (recorded), 0 FAILED; relative links missing: 0
     REFUSED 403: https://doi.org/10.1073/pnas.1912789117
     REFUSED 403: https://doi.org/10.1080/01621459.2017.1380031
     REFUSED 403: https://doi.org/10.1088/0266-5611/30/11/114007
@@ -18,7 +18,6 @@
     REFUSED 403: https://doi.org/10.1111/rssb.12356
     REFUSED 403: https://doi.org/10.3847/1538-4357/abf7ba
     REFUSED 403: https://doi.org/10.3847/1538-4357/adec78
-    REFUSED 403: https://doi.org/10.3847/1538-4357/adef4e
     REFUSED 403: https://doi.org/10.3847/1538-4365/ac5ab0
 [4] FIGURES: 15 embedded; 0 missing
 [5] EXPLORATORY: 0 verdict sentences carry an EXPLORATORY-only number without the label
