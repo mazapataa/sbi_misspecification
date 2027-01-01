@@ -14,144 +14,149 @@
 # ---
 
 # %% [markdown]
-# # 08. M5: the CNN summary
+# # 08. M5: the CNN summary (post-fix)
 #
-# Labels: **SOURCED**, **INFERRED**, **SPECULATIVE**. Loads the runs of `scripts/train_cnn.py`, `run_wp2_cnn.py`, `run_cnn_gamma2.py`, `m5_gaussianity.py` and the tables in `results/summary/`.
+# > **Banner: the pre-fix tables are superseded.**
+# > - The M5 results first committed here came from the old lognormal simulator, exp(g − σ²(θ)/2). That simulator fixed mean(ln x) = −σ²(θ)/2 exactly for every map, a noise-free function of θ (the m5-fix F1 artifact).
+# > - The branch `m5-fix` replaced them. It normalises every map by its own mean, retrains the CNN on those maps and reruns M5. It was merged as tag `m5`; see CLAUDE.md §3f (F1–F5, D1–D3).
+# > - This notebook shows the **post-fix** results (`results/summary/m5_norm_*.csv`, `m5fix_*.csv`).
+# > - The pre-fix tables appear only in the final section, "Superseded", for the record.
 #
-# **Setting.** Lognormal 64² maps (fixed pixel 0.4), wide prior (ln A ∈ [−1, 1], n ∈ [1, 3]), the 66k-parameter CNN of `reference/bench_cnn.py` with a 16-dimensional output, trained end to end with a conditional flow (zuko MAF) on that output; 5×10⁴ maps, 50 epochs (≈ 2.25×10⁶ passes over the training split), best validation checkpoint. Input: asinh(x − 1). The CNN **summary** is z = CNN(map) (16 numbers); influence maps, templates, J and C live in z space; the posterior is the flow q(θ | z). Inclusion rule: **θ† ± 3σ is primary** (registered before any M5 result), 4σ secondary.
-# **Device.** The MPS-versus-CPU check (plan criteria) is below; the rule is: if it fails, run on CPU. CPU runs are therefore primary; MPS runs of the same seeds are supplementary.
+# Labels: **SOURCED**, **INFERRED**, **SPECULATIVE**. The notebook only **loads** committed tables in `results/summary/`; nothing is trained or simulated here.
+#
+# **Setting (SOURCED, CLAUDE.md §3f F4).**
+# - Maps: lognormal 64², fixed pixel 0.4, per-map normalisation x = exp(g)/mean(exp(g)).
+# - Prior: ln A ∈ [−1, 1], n ∈ [1, 3].
+# - Network: the 66k-parameter CNN of `reference/bench_cnn.py` with a 16-dimensional output z, trained end to end with a zuko MAF on z. 5×10⁴ maps, 50 epochs, best validation checkpoint; input asinh(x − 1).
+# - Seeds: 3 MPS seeds are primary and 1 CPU seed is the cross-check.
+# - Influence maps, templates, J and C live in z space.
+# - Inclusion: θ† ± 3σ is primary, 4σ secondary.
+# - Writers: `scripts/train_cnn.py` (with `M5_DIR=wp2cnn_norm`), `run_wp2_cnn.py`, `run_cnn_gamma2.py`, `m5_gaussianity.py`, `m5fix_map_difference_whitened.py`.
 
 # %%
 import numpy as np
 import pandas as pd
-import matplotlib.pyplot as plt
-import yaml
 from pathlib import Path
 
-from msbi import io, plotting, wp2
-
-plotting.set_style()
 pd.set_option("display.width", 220); pd.set_option("display.max_columns", 40)
 root = next(p for p in [Path.cwd(), *Path.cwd().parents] if (p / "pyproject.toml").exists())
 S = root / "results" / "summary"
-cfg = yaml.safe_load((root / "configs" / "wp2_influence.yaml").read_text())
-W = root / "results" / "wp2cnn"
-have = lambda n: (W / n / "info.json").exists()
-PRIMARY = [n for n in ("cpu_seed0", "cpu_seed1", "cpu_seed2") if have(n)]
-SUPP = [n for n in ("mps_seed0", "mps_seed1", "mps_seed2") if have(n)]
-print("trained: primary (CPU)", PRIMARY, "| supplementary (MPS)", SUPP)
+rd = lambda n: pd.read_csv(S / n)
 
 # %% [markdown]
-# ## 1. MPS-versus-CPU check (plan criteria, seed 0, reduced budget of 4.5×10⁵ passes)
-# Pass if the posterior means on 200 test maps agree within 0.1 posterior s.d. and the 68% and 95% coverages differ by ≤ 0.03.
+# ## 1. Device: CPU against MPS (revised criterion, post-fix)
+# **Criterion (post hoc revision, set on 28 Dec 2026 before the rerun; CLAUDE.md §3f).** MPS is acceptable if the CPU-versus-MPS difference for one seed is no larger than the seed-to-seed difference. The plan's 0.1 σ_post criterion tested determinism, not device bias.
+#
+# **Where the results are.**
+# - Post-fix: `m5_norm_pairs_device_pairs.csv` (CPU seed 0 against each MPS seed) and `m5_norm_pairs_seeds_mps.csv` (MPS seed-to-seed), both shown below.
+# - The plan's reduced-budget check (`m5_mps_check.csv`) and the pre-fix converged comparison (`m5_pairs_mps_vs_cpu_converged.csv`) are in the Superseded section.
+# - The earlier version of this notebook looked for `m5_mps_vs_cpu_converged.csv`, a name the script never writes. It therefore skipped the converged comparison without saying so.
+#
+# **Deviation (recorded in CLAUDE.md §3f D2).** The seed-to-seed spread was measured on MPS only, because only one CPU seed was trained.
 
 # %%
-chk = pd.read_csv(S / "m5_mps_check.csv").iloc[0]
-print(chk.to_string())
-print("\nRESULT:", "PASS" if chk["pass"] else "FAIL (means:", "ok" if chk.pass_means else "no", "; coverage:", "ok" if chk.pass_coverage else "no", ") -> CNN stage on CPU")
-conv = S / "m5_mps_vs_cpu_converged.csv"
-if conv.exists():
-    print("\nsame comparison at the full budget (converged runs, 2,000 check simulations):"); print(pd.read_csv(conv).to_string(index=False))
+dev = rd("m5_norm_pairs_device_pairs.csv"); seeds = rd("m5_norm_pairs_seeds_mps.csv")
+print("CPU seed 0 against each MPS seed:"); print(dev.to_string(index=False))
+print("\nMPS seed-to-seed:"); print(seeds.to_string(index=False))
+same = dev[(dev.a == "mps_seed0") & (dev.b == "cpu_seed0")].mean_shift_over_sd_mean.iloc[0]
+print(f"\nCPU-MPS (seed 0) mean shift {same:.4f} sigma_post; MPS seed-to-seed range {seeds.mean_shift_over_sd_mean.min():.4f}-{seeds.mean_shift_over_sd_mean.max():.4f}"
+      f" -> revised criterion {'met' if same <= seeds.mean_shift_over_sd_mean.max() else 'not met'} (<= the seed-to-seed spread)")
 
 # %% [markdown]
-# **Reading (INFERRED).** At 4.5×10⁵ passes both runs are far from converged (HPD68 0.75–0.80 against 0.68: posteriors too wide), so a trajectory difference between two unconverged runs can dominate; the check is a fair test of "can the MPS reproduce the CPU result at this budget" but not necessarily of the device at convergence. The rule was applied as written. The converged comparison above separates the two.
-
-# %% [markdown]
-# ## 2. Calibration of the CNN posteriors: 3-seed ensemble on 5,000 fresh prior-drawn simulations
-# Criteria of M3: each configuration within ±0.02 of nominal at 68% and 95% (here: each seed and the ensemble); the pooled offset within ±0.01.
+# ## 2. Calibration on 5,000 fresh prior-drawn simulations
+# The M3 criteria are: each configuration within ±0.02 of nominal at 68% and 95%, and the pooled offset within ±0.01.
+#
+# **Note.** In the CPU file, the row labelled `ensemble` is the single CPU seed, because only one was trained. The MPS `ensemble` row is the 3-seed mixture.
 
 # %%
-for tag in ("cpu", "mps"):
-    f = S / f"m5_cnn_coverage_{tag}.csv"
-    if f.exists():
-        c = pd.read_csv(f); print(f"{tag} seeds:"); print(c.to_string(index=False))
+cm, cc = rd("m5_norm_cnn_coverage_mps.csv"), rd("m5_norm_cnn_coverage_cpu.csv")
+print("MPS:"); print(cm.to_string(index=False)); print("\nCPU:"); print(cc.to_string(index=False))
+ms = cm[cm.posterior.str.startswith("mps_seed")]
+print(f"\npooled offset over the 3 MPS seeds: HPD68 {ms.hpd68.mean() - 0.68:+.4f}, HPD95 {ms.hpd95.mean() - 0.95:+.4f} (criterion +-0.01)")
 
 # %% [markdown]
-# ## 3. DP1 conditional: γ² of the CNN summary on lognormal fields, S1–S5, at all N
-# WP1 machinery (2,000 fiducial maps, central differences with common random numbers, Hartlap-corrected C, 200 bootstrap resamplings). The CNN trained at 64² is applied to larger maps through its global pooling: N > 64 is an **extrapolation** beyond the training area. **Rule:** if any S1–S5 cell reaches γ² ≥ 280, re-open M2b with this summary.
+# ## 3. DP1 conditional: γ² of the CNN summary (S1–S5, N = 64 only)
+# **Rule (CLAUDE.md §3b).** If any S1–S5 cell reaches γ² ≥ 280, re-open M2b with this summary. N > 64 was not run post-fix; that would be an extrapolation beyond the training area.
 
 # %%
-frames = [pd.read_csv(f) for f in sorted(S.glob("m5_cnn_gamma2_*.csv"))]
-if frames:
-    g = pd.concat(frames); s15 = g[g.profile.isin(["S1", "S2", "S3", "S4", "S5"])]
-    for nm, d in s15.groupby("cnn"):
-        print(nm); print(d.pivot(index="profile", columns="N", values="gamma2").round(3).to_string())
-    print(f"\nmax γ² over S1–S5 and N: {s15.gamma2.max():.3f} (largest upper 95% limit {s15.gamma2_hi.max():.3f}); cells ≥ 280: {int((s15.gamma2 >= 280).sum())}",
-          "\n=> DP1 conditional:", "FIRES: re-open M2b" if (s15.gamma2 >= 280).any() else "does not fire (no S1–S5 cell reaches 280)")
-    print("\ncontrols (T1 tilt, O1 orthogonal; O1 is read through λ only):"); print(g[g.profile.isin(["T1", "O1"])].pivot_table(index=["cnn", "profile"], columns="N", values="gamma2").round(3).to_string())
+g = pd.concat([pd.read_csv(f) for f in sorted(S.glob("m5_norm_cnn_gamma2_*.csv"))], ignore_index=True)
+s15 = g[g.profile.isin(["S1", "S2", "S3", "S4", "S5"])]
+print(s15.pivot_table(index="profile", columns="cnn", values="gamma2").round(3).to_string())
+print(f"\nmax gamma2 over S1-S5 per seed: {s15.groupby('cnn').gamma2.max().round(2).to_dict()}; largest upper 95% limit {s15.gamma2_hi.max():.2f}; "
+      f"cells >= 280: {int((s15.gamma2 >= 280).sum())} -> DP1 conditional {'FIRES' if (s15.gamma2 >= 280).any() else 'does not fire'}")
 
 # %% [markdown]
-# ## 4. WP2 on the CNN summary
-# Cases per seed: 7 profiles × 5 amplitudes × 5 θ₀ = 175 (lognormal 64²), inclusion by the 3σ rule. Median relative error ‖b̂ − b‖/‖b‖ with 95% bootstrap intervals over cases; band = 0.1 ≤ ‖b‖ ≤ 1. **The CNN posterior is much tighter than the PS and ℓ1 posteriors**, so most cases have ‖b‖ > 1σ (see below): the band holds a minority of cases.
+# ## 4. WP2 on the CNN summary (paired K ∈ {1, 5, 25}; flag v2; unpaired K = 5)
+# **Cases.** 7 profiles × 5 amplitudes × 5 θ0 per seed, 3σ inclusion.
+#
+# **Measure.** Median relative error ‖b̂ − b‖/‖b‖ with 95% bootstrap intervals over cases. The band is 0.1 ≤ ‖b‖ ≤ 1.
+#
+# **Sources.** `m5fix_wp2_cnn_median_error.csv`, `m5fix_wp2_cnn_flag_v2.csv`, `m5fix_wp2_cnn_unpaired_K5.csv`.
 
 # %%
-def load_seed(name, design):
-    t, bands = wp2.load_m4(root / "results", experiment="wp2cnninf", design=design, where=lambda c: c.get("cnn") == name)
-    t["included"] = t["included_3sigma"]
-    t["field"] = f"lognormal|{name}"
-    return t
-
-def pooled(names, design):
-    return pd.concat([load_seed(n, design) for n in names], ignore_index=True)
-
-runs_done = {n: any(io.load_run(d).config.get("cnn") == n for d in io.list_runs(root / "results", "wp2cnninf")) for n in PRIMARY + SUPP}
-print("WP2 runs available:", runs_done)
-for label, names in (("PRIMARY (CPU seeds)", [n for n in PRIMARY if runs_done[n]]), ("SUPPLEMENTARY (MPS seeds)", [n for n in SUPP if runs_done[n]])):
-    if not names:
-        continue
-    tp, tu = pooled(names, "paired"), pooled(names, "unpaired")
-    c = tp[(tp.K == 25) & (tp.method == "infl_b")]
-    print(f"\n=== {label}: {len(names)} seed(s), {len(c)} cases, included (3σ) {int(c.included.sum())}, (4σ) {int(wp2.included_at(c, 4, cfg['prior']['lo'], cfg['prior']['hi']).sum())}")
-    print("‖b‖_σ of included cases: 10/50/90th percentile", np.percentile(c[c.included].btrue_norm, [10, 50, 90]).round(2), "| band cases:", int(((c.btrue_norm >= .1) & (c.btrue_norm <= 1) & c.included).sum()))
-    me = wp2.median_error_table(tp, B=500)
+me = rd("m5fix_wp2_cnn_median_error.csv")
+for st in ("primary: 3 MPS seeds pooled", "cross-check: CPU seed 0"):
     for sub in ("band", "overall"):
-        m = me[me["subset"] == sub]
-        print(f"paired, {sub} (n = {m.n_cases.iloc[0]}):"); print(m.assign(v=m.apply(lambda r: f"{r['median']:.3f} [{r.lo:.3f}, {r.hi:.3f}]", axis=1)).pivot(index="method", columns="K", values="v").loc[["direct", "fisher", "infl_a", "infl_b"]].to_string())
-    print("\nflag v2 (paired), per K:"); print(pd.concat([wp2.flag_v2_table(tp, K=K, design="paired", B=300) for K in (1, 5, 25)]).query("subset == 'all'")[["K", "n_cases", "n_fail", "hit_rate", "false_alarm"]].round(3).to_string(index=False))
-    # unpaired K = 5 against the floor 1/(|b| sqrt(K))
-    eb = wp2.error_by_bin(tu[tu.K == 5])
-    print("\nunpaired, K = 5: median error by |b| bin against the floor 1/(|b|√K):"); print(eb[["bin", "direct", "fisher", "infl_a", "infl_b", "curve", "n"]].round(3).to_string(index=False))
-    r = (eb[["direct", "fisher", "infl_b"]].div(eb.curve, axis=0))
-    print("measured / floor for direct, Fisher, map (b): range", float(r.min().min().round(2)), "–", float(r.max().max().round(2)), "(the same ratio for the PS and ℓ1 NPEs at N = 64 is in notebook 06)")
+        m = me[(me.set == st) & (me.subset == sub)]
+        print(f"{st}, {sub} (n = {m.n_cases.iloc[0]}):")
+        print(m.assign(v=m.apply(lambda r: f"{r['median']:.3f} [{r.lo:.3f}, {r.hi:.3f}]", axis=1)).pivot(index="method", columns="K", values="v").to_string(), "\n")
+fl = rd("m5fix_wp2_cnn_flag_v2.csv")
+print("flag v2:"); print(fl[["set", "design", "K", "n_cases", "n_fail", "hit_rate", "false_alarm"]].to_string(index=False))
+up = rd("m5fix_wp2_cnn_unpaired_K5.csv")
+up_r = up.assign(**{f"{m}/floor": up[m] / up.curve for m in ("direct", "fisher", "infl_b")})
+print("\nunpaired K = 5, measured / floor 1/(|b| sqrt K):"); print(up_r[["set", "bin", "n", "direct/floor", "fisher/floor", "infl_b/floor"]].round(2).to_string(index=False))
 
 # %% [markdown]
-# ## 5. Influence-map agreement and posterior width
+# ## 5. Influence-map agreement: unweighted (old) and whitened (headline, D3)
+# - Unweighted: ‖I_a − I_b‖/‖I_b‖ (`m5fix_wp2_cnn_map_difference.csv`).
+# - Whitened: ‖(I_a − I_b)C^{1/2}‖_F / ‖I_b C^{1/2}‖_F (`m5fix_map_difference_whitened.csv`). This is the headline metric from CLAUDE.md §3f D3.
 
 # %%
-rows = []
-for d in io.list_runs(root / "results", "wp2cnninf"):
-    r = io.load_run(d)
-    for k in range(r.config["n_theta0"]):
-        Ia, Ib = r.arrays[f"Ia_{k}"], r.arrays[f"Ib_{k}"]
-        rows.append(dict(cnn=r.config["cnn"], theta0=k, rel_diff=np.linalg.norm(Ia - Ib) / np.linalg.norm(Ib), sigma_lnA=r.arrays[f"sigma_{k}"][0], sigma_n=r.arrays[f"sigma_{k}"][1]))
-md = pd.DataFrame(rows)
-print(md.groupby("cnn")[["rel_diff", "sigma_lnA", "sigma_n"]].agg(["median", "min", "max"]).round(3).to_string())
-sg = []
-for d in io.list_runs(root / "results", "wp2inf"):
-    r = io.load_run(d)
-    if (r.config["field"], r.config["N"]) == ("lognormal", 64):
-        sg += [dict(summary=r.config["summary"], sigma_lnA=r.arrays[f"sigma_{k}"][0], sigma_n=r.arrays[f"sigma_{k}"][1]) for k in range(5)]
-print("\nposterior s.d. at lognormal N = 64 (median over θ₀):"); print(pd.DataFrame(sg).groupby("summary").median().round(3).to_string())
+md = rd("m5fix_wp2_cnn_map_difference.csv")
+print(md.groupby("cnn")[["map_rel_diff", "sigma_lnA", "sigma_n"]].median().round(3).to_string())
+w = rd("m5fix_map_difference_whitened.csv")
+print("\nmedian over the 5 theta0 (whitened and old unweighted):")
+print(w.groupby(["experiment", "field", "N", "summary"])[["whitened", "old_unweighted"]].median().round(3).to_string())
 
 # %% [markdown]
-# ## 6. Gaussianity of the whitened summaries, and the position of the CNN on the (c) curve
-# Per-component skewness and excess kurtosis and Mardia's statistics of the whitened summaries at the fiducial (5,000 maps). The M4b (c) curve: the map difference ‖I_a − I_b‖/‖I_b‖ against σ_G² for PS and ℓ1.
+# ## 6. Gaussianity of the whitened summaries (5,000 fiducial maps)
+# Source: `m5_norm_gaussianity.csv`.
 
 # %%
-gs = pd.read_csv(S / "m5_gaussianity.csv")
-sc = pd.read_csv(S / "m4b_nongaussian_scan.csv").groupby(["sigma_G2", "summary"]).map_rel_diff.mean().rename("map_rel_diff (M4b c)").reset_index()
-gs["sigma_G2r"] = gs.sigma_G2.round(1)
-view = gs.assign(s=lambda d: d.summary.str.replace("cnn:.*", "cnn", regex=True))[["field", "sigma_G2", "summary", "p", "mean_abs_skew", "mean_abs_exkurt", "max_abs_exkurt", "mardia_kurt_ratio", "mardia_kurt_z"]]
-print(view.round(3).to_string(index=False))
-print("\nM4b (c) curve (map difference between estimators (a) and (b)):"); print(sc.pivot(index="sigma_G2", columns="summary", values="map_rel_diff (M4b c)").round(3).to_string())
-print("\nCNN: ‖I_a − I_b‖/‖I_b‖ (this notebook, section 5) against its Gaussianity row above; the PS/ℓ1 rows with the same σ_G² = 0.63 give the comparison at the same field.")
+gs = rd("m5_norm_gaussianity.csv")
+print(gs[["field", "sigma_G2", "summary", "p", "mean_abs_skew", "mean_abs_exkurt", "max_abs_exkurt", "mardia_kurt_ratio", "mardia_kurt_z"]].round(3).to_string(index=False))
 
 # %% [markdown]
-# ## Reading (INFERRED, from the tables above; CPU seeds primary)
-# - **Device.** The plan's MPS-versus-CPU check fails at the reduced budget and also at the full budget (same seed on the two devices: 0.43–0.52 σ_post mean shift), but **different seeds on the same device differ just as much (0.52–0.66 σ_post)**: the 0.1σ criterion cannot be met by two independently trained networks on any device, so the failure measures model-to-model variability, not a device bias. CPU was used as the rule requires; MPS seeds are equivalent within that variability.
-# - **Calibration.** The CNN posteriors are conservative: single seeds HPD68 0.72–0.76 and HPD95 0.96–0.97 (z_std 0.88–1.02), and the 3-seed mixture is worse (HPD68 0.865, HPD95 0.993) because the members disagree by about 0.5σ_post. **The M3 ensemble criteria are not met** (each within ±0.02, pooled ±0.01). WP2 below therefore uses single-seed posteriors; no variance deflation was applied.
-# - **Information.** The CNN posterior is 5–10× tighter than PS and ℓ1 at lognormal N = 64 (σ ≈ 0.02 against 0.14–0.22). The PS and ℓ1 summaries are restricted by design to k < 5; the CNN sees the whole map up to the grid's Nyquist scale and the one-point non-Gaussian information of the lognormal field, so the comparison mixes summary content with architecture.
-# - **DP1 conditional.** γ² of the CNN summary is below 0.26 for every S1–S5 cell at all N (largest upper limit 0.28) in all three CPU seeds: the conditional **does not fire**; M2b stays closed.
-# - **WP2, paired.** Direct (0.025 / 0.016 / 0.008), map (b) (0.027 / 0.016 / 0.012) and Fisher (0.037 / 0.027 / 0.022) are at 1–4% on the band at K = 1 / 5 / 25; map (b) ties direct at K = 1 and 5 and direct is better at K = 25, as for the PS and ℓ1 NPEs. Map (a) fails on the CNN summary (0.51–0.54 on the band) and its disagreement with (b) is ‖I_a − I_b‖/‖I_b‖ ≈ 2 (section 5), well beyond the (c) curve; the CNN summary is also the least Gaussian (Mardia kurtosis ratio 1.10–1.15 against ≤ 1.06 for ℓ1 at σ_G² = 1.0; mean |excess kurtosis| 0.29–0.43 against 0.22 for ℓ1 at the same field), so it lies beyond the right end of the (c) curve, in the direction the curve predicts.
-# - **Flag v2** cannot be evaluated: there are no genuine first-order failures among the 525 CNN cases (the NPE's response is linear over every template), so its hit rate is undefined and its false-alarm rate is 0.
-# - **Unpaired K = 5.** The CNN does *not* sit on the 1/(|b|√K) floor: measured/floor is 1.4–2.0 for direct, Fisher and map (b), against a median of 0.64 (PS) and 1.01 (ℓ1) at the same field. Its A1 noise floor is at or below 1/√K (per-component s.d. 0.31–0.42 against 0.447), so the excess is not template noise at the fiducial. Candidate (untested): with a posterior 5–10× tighter the same fractional change of the covariance under the alternative is many σ_post, so the noise of the alternative's runs exceeds the fiducial's.
+# ## Reading (SOURCED: CLAUDE.md §3f F4, D2, D3; the numbers are those printed above)
+# - **Device.** The revised criterion is met: the CPU–MPS shift for seed 0 lies within the MPS seed-to-seed range. MPS is the primary CNN device, with the deviation recorded in D2.
+# - **Calibration.**
+#   - The per-seed coverage is within ±0.02 except MPS seed 1 at HPD68.
+#   - The pooled HPD68 offset of the 3 MPS seeds misses ±0.01. It is accepted as a documented conservative property (D2).
+#   - The 3-seed mixture over-covers, because the between-seed spread adds width, so WP2 uses single-seed posteriors.
+# - **DP1 conditional.** It does not fire: every S1–S5 cell is far below 280 (and below 130), at N = 64 only.
+# - **WP2.**
+#   - The accuracy clause is met by direct, map (b) and Fisher.
+#   - The comparative clause is **not met**: on the CNN, direct beats map (b) at every K.
+#   - Map (a) sits between the pass and fail bars.
+#   - Flag v2 cannot be tested, because there are 0 genuine first-order failures.
+#   - Unpaired, the CNN sits at or below the 1/(|b|√K) floor.
+# - **Map difference.** The whitened difference is of the order of map (a)'s bias error. The large unweighted number came from summary directions with tiny variance (D3, INFERRED and confirmed by the metric).
+# - **Gaussianity.** The CNN summary is the least Gaussian of the three summaries (Mardia kurtosis ratio).
+# - **Correction recorded in D2.** In θ units the CNN biases are about the same before and after the fix; only their σ units changed. The fix removed the CNN's overconfidence, not the shift of its posterior mean.
+
+# %% [markdown]
+# ## Superseded: pre-fix M5 tables (old lognormal simulator; kept for the record)
+# These tables came from the un-normalised simulator and are **superseded** by sections 1–6 (m5-fix, tag `m5`, CLAUDE.md §3f). They are shown without interpretation.
+# - The plan's reduced-budget MPS-versus-CPU check (`m5_mps_check.csv`): CPU and MPS networks, one each, seed 0, 10 epochs.
+# - The converged same-seed device pairs (`m5_pairs_mps_vs_cpu_converged.csv`).
+# - Coverage (`m5_cnn_coverage_*.csv`), γ² (`m5_cnn_gamma2_*.csv`) and Gaussianity (`m5_gaussianity.csv`).
+
+# %%
+print("m5_mps_check.csv:"); print(rd("m5_mps_check.csv").T.to_string(header=False))
+print("\nm5_pairs_mps_vs_cpu_converged.csv:"); print(rd("m5_pairs_mps_vs_cpu_converged.csv").to_string(index=False))
+for tag in ("cpu", "mps"):
+    print(f"\nm5_cnn_coverage_{tag}.csv:"); print(rd(f"m5_cnn_coverage_{tag}.csv").to_string(index=False))
+gp = pd.concat([pd.read_csv(f) for f in sorted(S.glob("m5_cnn_gamma2_*.csv"))], ignore_index=True)
+print("\nm5_cnn_gamma2_*.csv, max gamma2 over S1-S5 per network and N:")
+print(gp[gp.profile.isin(["S1", "S2", "S3", "S4", "S5"])].pivot_table(index="cnn", columns="N", values="gamma2", aggfunc="max").round(3).to_string())
+print("\nm5_gaussianity.csv:"); print(rd("m5_gaussianity.csv").round(3).to_string(index=False))

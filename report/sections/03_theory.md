@@ -9,9 +9,15 @@ This section fixes the notation and the formulas behind every number in the repo
 
 Labels follow CLAUDE.md §5 (**SOURCED**, **INFERRED**, **SPECULATIVE**).
 
-**Citations and their limits.** The keys used here are `amara2008`, `kennedy2001`, `brynjarsdottir2014`, `frazier2020`, `coles1991`, `cranmer2020` and `tejerocantero2020`. All are verified against Crossref (P1).
-- Only for `amara2008`, `frazier2020`, `coles1991` and `cranmer2020` was the abstract read (READING_LIST.md). `kennedy2001`, `brynjarsdottir2014` and `tejerocantero2020` were verified bibliographically but not read. Statements attributed to them give the standard form only. The pointer to §4.2 of `brynjarsdottir2014` is taken from the M8 task brief and was **not checked against the text**.
-- CLAUDE.md attributes estimator (a) to a preprint (arXiv:2611.33282). That preprint could not be verified in P1 because the arXiv API was unreachable, so it is not cited here. Estimator (a) is instead derived in Appendix 3.A.5.
+**Citations and their limits.** The keys used here are `amara2008`, `kennedy2001`, `brynjarsdottir2014`, `frazier2020`, `coles1991`, `cranmer2020`, `tejerocantero2020`, `yao2018` and `yantovskibarth2026`, all verified in `report/references_verified.csv`: the DOIs against Crossref (P1), and arXiv:2611.33282 by the technical lead via the arXiv API on 1 Jan 2027 (P3b; export.arxiv.org is unreachable from this machine).
+- Read status (from `report/references_verified.csv`):
+  - abstract only: `amara2008`, `frazier2020`, `coles1991`, `cranmer2020`;
+  - read in full: `brynjarsdottir2014` (user's PDF, author manuscript of 9 June 2014) and `yantovskibarth2026` (READING_LIST);
+  - read §1.1: `yao2018`;
+  - verified bibliographically but not read: `kennedy2001`, `tejerocantero2020`.
+- Statements attributed to a paper that was not read, or read only in the abstract, give the standard form only.
+- The pointer to §4.2 of `brynjarsdottir2014` comes from the M8 task brief. The paper is recorded as read in full by the user, but the pointer was not checked against the text in writing this section.
+- Estimator (a) is attributed to `yantovskibarth2026` (arXiv:2611.33282), §2, where CLAUDE.md §2 and §3e place it: the estimator is exact for a Gaussian likelihood. The condition that $C$ must not depend on $\theta$ is our own derivation and could not be checked against the paper (CLAUDE.md §3e). The derivation is kept in Appendix 3.A.5.
 
 ---
 
@@ -219,7 +225,7 @@ $$
 
 **Code.** `influence.py:influence_covariance`.
 
-**Status.** Derived here (3.A.5). It is exact for a Gaussian likelihood with $\theta$-independent $C$. M4c tested the assumption (`results/summary/m4c_ladder.csv`, CLAUDE.md §3e).
+**Status.** Standard for a Gaussian likelihood (`yantovskibarth2026`, §2, as attributed in CLAUDE.md §2 and §3e). The condition of a $\theta$-independent $C$ is derived here (3.A.5) and was not checked against the paper. M4c tested the assumption (`results/summary/m4c_ladder.csv`, CLAUDE.md §3e).
 
 **Estimator (b), finite-difference Jacobian:**
 

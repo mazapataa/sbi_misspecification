@@ -41,7 +41,7 @@ C = [
     ("frazier2020", "doi", "10.1111/rssb.12356", "Frazier", 2020, "Model misspecification in approximate Bayesian computation: consequences and diagnostics", "proposal; READING_LIST", "abstract only", "Methods (pseudo-true value)"),
     ("huang2023", "arxiv", "2305.15871", "Huang", 2023, "Learning robust statistics for simulation-based inference under model misspecification", "proposal; task list", "", "Related work (robust summaries)"),
     ("jo2025", "doi", "10.3847/1538-4357/adec78", "Jo", 2025, "", "proposal", "", "Introduction (cosmology motivation)"),
-    ("kelly2025", "arxiv", "2503.12315", "Kelly", 2025, "Simulation-based Bayesian inference under model misspecification", "proposal; READING_LIST", "read in full", "Introduction; related work"),
+    ("kelly2025", "arxiv", "2503.12315", "Kelly", 2025, "Simulation-based Bayesian inference under model misspecification", "proposal; READING_LIST", "read §2.3", "Introduction; related work"),
     ("kelly2026", "arxiv", "2602.18004", "Kelly", 2026, "", "proposal", "", "Related work (robust NPE)"),
     ("lemos2023", "arxiv", "2302.03026", "Lemos", 2023, "", "proposal; READING_LIST; notebook 04", "abstract only", "Methods (TARP coverage)"),
     ("lemos2024", "arxiv", "2402.04355", "Lemos", 2024, "", "proposal", "", "Related work (PQMass)"),
@@ -61,20 +61,64 @@ C = [
     ("gelman1996", "none", "", "Gelman", 1996, "", "READING_LIST (unverified)", "", "-"),
     # task candidate list
     ("kennedy2001", "doi", "10.1111/1467-9868.00294", "Kennedy", 2001, "Bayesian calibration of computer models", "task list", "", "Introduction (model discrepancy)"),
-    ("brynjarsdottir2014", "doi", "10.1088/0266-5611/30/11/114007", "Brynjarsdóttir", 2014, "Learning about physical parameters: the importance of model discrepancy", "task list", "", "Introduction; WP1 note (absorbed discrepancy)"),
-    ("eifler2015", "doi", "10.1093/mnras/stv2000", "Eifler", 2015, "", "task list", "", "Remedies (baryonic templates)"),
+    ("brynjarsdottir2014", "doi", "10.1088/0266-5611/30/11/114007", "Brynjarsdóttir", 2014, "Learning about physical parameters: the importance of model discrepancy", "task list", "read in full (user's PDF, author manuscript of 9 June 2014)", "Introduction; WP1 note (absorbed discrepancy)"),
+    ("eifler2015", "doi", "10.1093/mnras/stv2000", "Eifler", 2015, "", "task list", "read §2.2", "Remedies (baryonic templates)"),
     ("villaescusanavarro2021", "doi", "10.3847/1538-4357/abf7ba", "Villaescusa-Navarro", 2021, "", "task list", "", "Introduction; outlook (CAMELS)"),
     ("villaescusanavarro2022", "arxiv", "2109.10915", "Villaescusa-Navarro", 2022, "The CAMELS Multifield Dataset", "task list", "", "Outlook (transfer to simulations)"),
-    ("villaescusanavarro2021robust", "arxiv", "2109.10360", "Villaescusa-Navarro", None, "", "task list", "", "Introduction (cross-suite robustness)"),
+    ("villaescusanavarro2021robust", "arxiv", "2109.10360", "Villaescusa-Navarro", None, "", "task list", "read (cross-suite results)", "Introduction (cross-suite robustness)"),
     ("schneider2015", "arxiv", "1510.06034", "Schneider", 2015, "", "task list", "", "Remedies (baryonification)"),
     ("tejerocantero2020", "doi", "10.21105/joss.02505", "Tejero-Cantero", 2020, "", "task list", "", "Methods (software)"),
     ("papamakarios2016", "arxiv", "1605.06376", "Papamakarios", 2016, "", "task list", "", "Methods (NPE)"),
     ("greenberg2019", "arxiv", "1905.07488", "Greenberg", 2019, "", "task list", "", "Methods (NPE)"),
-    ("hermans2022", "arxiv", "2110.06581", "Hermans", 2022, "", "task list", "", "Methods (calibration; conservativeness)"),
+    ("hermans2022", "arxiv", "2110.06581", "Hermans", 2022, "", "task list", "read §3.4", "Methods (calibration; conservativeness)"),
     ("cannon2022", "arxiv", "2209.01845", "Cannon", 2022, "", "task list", "", "Related work (misspecified NPE)"),
-    ("wehenkel2024", "arxiv", "2405.08719", "Wehenkel", 2024, "", "task list", "", "Related work (robust NPE with calibration set)"),
-    ("yao2018", "doi", "10.1214/17-BA1091", "Yao", 2018, "", "task list", "", "Remedies (mixture of posteriors)"),
+    ("wehenkel2024", "arxiv", "2405.08719", "Wehenkel", 2024, "", "task list", "read §2", "Related work (robust NPE with calibration set)"),
+    ("yao2018", "doi", "10.1214/17-BA1091", "Yao", 2018, "", "task list", "read §1.1", "Remedies (mixture of posteriors)"),
+    # added in M8 P3b (technical lead): no claimed author; checked on Crossref by title and year
+    ("pranjal2025", "doi", "10.1088/1475-7516/2025/03/041", "", 2025, "Impact of cosmology dependence of baryonic feedback in weak lensing", "technical lead (M8 P3b)", "not read",
+     "08 (must be read before any novelty statement)"),
 ]
+
+# arXiv records verified by the technical lead via the arXiv API on 1 Jan 2027 (export.arxiv.org is unreachable from this
+# machine): identifier -> (first author, year, title or title prefix), as supplied in the M8 P3b task. Used only when the API
+# call from here fails; the claimed author/year of C are compared with these by the same rule as for a live arXiv record.
+TL_NOTE = "verified by technical lead via arXiv API, 1 Jan 2027 (export.arxiv.org unreachable from this machine)"
+TL = {
+    "2412.15100": ("Anau Montel", 2024, "Tests for model misspecification in simulation-based inference"),
+    "2502.04949": ("Elsemüller", 2025, "Does Unsupervised Domain Adaptation Improve the Robustness of Amortized Bayesian"),
+    "2210.14707": ("Fang", 2022, "Is Out-of-Distribution Detection Learnable?"),
+    "2305.15871": ("Huang", 2023, "Learning Robust Statistics for Simulation-based Inference under Model Misspecification"),
+    "2503.12315": ("Kelly", 2025, "Simulation-based Bayesian inference under model misspecification"),
+    "2602.18004": ("Kelly", 2026, "Preconditioned Robust Neural Posterior Estimation for Misspecified Simulators"),
+    "2302.03026": ("Lemos", 2023, "Sampling-Based Accuracy Testing of Posterior Estimators"),
+    "2402.04355": ("Lemos", 2024, "PQMass"),
+    "2509.05724": ("O'Callaghan", 2025, "Robust Amortized Simulation-Based Inference via Learned Error Models"),
+    "2509.23385": ("Ruhlmann", 2025, "Flow Matching Calibration for Simulation-Based Inference under Model Misspecification"),
+    "2406.03154": ("Schmitt", 2024, "Detecting Model Misspecification in Amortized Bayesian Inference with Neural Networks"),
+    "2604.15797": ("Sersante", 2026, "Inverting Fisher biases for fast systematics exploration"),
+    "1804.06788": ("Talts", 2018, "Validating Bayesian Inference Algorithms with Simulation-Based Calibration"),
+    "2609.09131": ("Tersenov", 2026, "Mitigating baryonic effects in weak lensing with higher-order statistics"),
+    "2511.04681": ("Thomsen", 2025, "Dark Energy Survey Year 3 results: Simulation-based wCDM inference"),
+    "2504.09475": ("Wang", 2025, "Robust Bayesian methods using amortized simulation-based inference"),
+    "2210.06564": ("Ward", 2022, "Robust Neural Posterior Estimation and Statistical Model Criticism"),
+    "2412.20586": ("Wu", 2024, "Testing and Improving the Robustness of Amortized Bayesian Inference for Cognitive"),
+    "2611.33282": ("Yantovski-Barth", 2026, "When precision exceeds fidelity"),
+    "2109.10915": ("Villaescusa-Navarro", 2021, "The CAMELS Multifield Dataset"),
+    "2109.10360": ("Villaescusa-Navarro", 2021, "Robust marginalization of baryonic effects for cosmological inference at the field level"),
+    "1510.06034": ("Schneider", 2015, "A new method to quantify the effects of baryons on the matter power spectrum"),
+    "1605.06376": ("Papamakarios", 2016, "Fast epsilon-free Inference of Simulation Models with Bayesian Conditional Density Estimation"),
+    "1905.07488": ("Greenberg", 2019, "Automatic Posterior Transformation for Likelihood-Free Inference"),
+    "2110.06581": ("Hermans", 2021, "A Trust Crisis In Simulation-Based Inference?"),
+    "2209.01845": ("Cannon", 2022, "Investigating the Impact of Model Misspecification in Neural Simulation-based Inference"),
+    "2405.08719": ("Wehenkel", 2024, "Addressing Misspecification in Simulation-based Inference through Data-driven Calibration"),
+}
+
+
+def tl_meta(aid):
+    a, y, t = TL[aid]
+    return dict(authors=[(a, "")], years={y}, year=y, title=t, venue="arXiv", volume="", pages="", type="preprint",
+                notice="n/a (arXiv record; no Crossref check)", doi="", tl=True)
+
 
 COLS = ["key", "authors", "year", "title", "venue", "identifier", "url", "status", "notice", "read_status", "report_section",
         "claimed_first_author", "claimed_year", "claimed_title", "check_note", "source"]
@@ -180,13 +224,17 @@ def main():
             print(key, r["status"])
             continue
         meta, st = (crossref if kind == "doi" else arxiv)(ident, cache, a.timeout)
+        if meta is None and kind == "arxiv" and ident in TL:
+            meta = tl_meta(ident)
         if meta is None:
             r.update(status="not found" if st in ("HTTP 404", "not found") else "unreachable", check_note=st)
             rows.append(r)
             print(key, r["status"], st)
             continue
         notes = []
-        ok_a = surname_match(cauth, meta["authors"])
+        ok_a = surname_match(cauth, meta["authors"]) if cauth else True
+        if not cauth:
+            notes.append("no claimed first author; checked by title and year")
         ok_y = (cyear is None) or (cyear in meta["years"]) or (kind == "arxiv" and abs(cyear - meta["year"]) <= 1)
         if kind == "arxiv" and cyear and cyear != meta["year"] and ok_y:
             notes.append(f"arXiv first version {meta['year']}, claimed {cyear} (publication year; accepted within 1 yr)")
@@ -208,6 +256,11 @@ def main():
         au = meta["authors"]
         astr = "; ".join(f"{f}, {g}".strip(", ") for f, g in au[:6]) + ("; et al." if len(au) > 6 else "")
         url = ("https://doi.org/" + ident) if kind == "doi" else ("https://arxiv.org/abs/" + ident)
+        if meta.get("tl"):
+            astr = meta["authors"][0][0] + "; et al. (first author only; title as supplied, possibly a prefix)"
+            notes.insert(0, TL_NOTE)
+        if key == "pranjal2025":
+            notes.append("Crossref splits the first author as family 'R.S.', given 'Pranjal' (i.e. Pranjal R.S.)")
         r.update(status=status, authors=astr, year=meta["year"], title=meta["title"], venue=meta["venue"], url=url, notice=meta["notice"],
                  check_note="; ".join(notes) + (f"; published DOI {meta['doi']}" if meta.get("doi") else ""))
         rows.append(r)
@@ -230,6 +283,10 @@ def tex(s):
 
 def bibentry(key, kind, ident, m):
     au = " and ".join(f"{f}, {g}".strip(", ") for f, g in m["authors"]) or "{Anonymous}"
+    if m.get("tl"):
+        au = "{" + m["authors"][0][0] + "} and others"
+    if key == "pranjal2025":
+        au = "{R.S.}, Pranjal and " + " and ".join(f"{f}, {g}" for f, g in m["authors"][1:])
     f = [f"  author = {{{tex(au)}}}", f"  title = {{{{{tex(m['title'])}}}}}", f"  year = {{{m['year']}}}"]
     if kind == "doi":
         typ = "article" if m["type"] == "journal-article" else "misc"

@@ -7,8 +7,8 @@ Every number in a caption is read from the source file in this script (nothing t
 
 Sources: committed CSVs in results/summary/ and configs/*.yaml, with two exceptions that are stated in the captions:
   F1 draws its example maps in this script from src/msbi (seeded, milliseconds; illustrative, not a saved result);
-  F4 draws its per-seed coverage curves from the local run arrays results/wp2npe2/*/arrays.npz (gitignored; the
-     committed numbers in the caption come from results/summary/npe_ensemble.csv and m5_norm_cnn_coverage_*.csv).
+  F4 draws its per-seed coverage curves from report/data/F4_coverage_curves.csv (exported once from the gitignored run
+     arrays by scripts/report/export_f4_data.py, with their SHA-256 in the header).
 The sealed held-out files are never opened.
 """
 import argparse
@@ -23,7 +23,7 @@ import pandas as pd
 import yaml
 from scipy import stats
 
-from msbi import fields, io, plotting, spectra
+from msbi import fields, plotting, spectra
 
 ROOT = Path(__file__).resolve().parents[2]
 S = ROOT / "results" / "summary"
@@ -135,17 +135,17 @@ def f4_calibration():
     a_["posterior"] = a_.posterior.replace({"ensemble": "MPS 3-seed mixture"})
     b_ = b_[b_.posterior != "ensemble"]          # the CPU file's 'ensemble' row is a single seed (only one CPU seed was trained)
     cnn = pd.concat([a_, b_], ignore_index=True)
-    runs = [io.load_run(d) for d in io.list_runs(ROOT / "results", "wp2npe2")]
+    cur_p = ROOT / "report" / "data" / "F4_coverage_curves.csv"      # written by scripts/report/export_f4_data.py
+    cur = pd.read_csv(cur_p, comment="#")
     lv = np.linspace(0, 1, 101)
     fig, axs = plt.subplots(3, 3, figsize=(10, 9.2), sharex=True, sharey=True)
     confs = list(ens[["field", "N", "summary"]].itertuples(index=False, name=None))
     ntest = set()
     for ax, (f, N, s) in zip(axs.ravel(), confs):
-        for r in runs:
-            c = r.config
-            if (c["field"], c["N"], c["summary"]) == (f, N, s):
-                fh = r.arrays["f_hpd"]; ntest.add(len(fh))
-                ax.plot(lv, [(fh <= l).mean() for l in lv], lw=1, alpha=0.8, label=f"seed {c['seed']}")
+        q = cur[(cur.field == f) & (cur.N == N) & (cur.summary == s)]
+        for seed, g in q.groupby("seed", sort=False):                   # CSV order = the original drawing order
+            ntest.update(g.n_test.unique().tolist())
+            ax.plot(g.level, g.coverage, lw=1, alpha=0.8, label=f"seed {seed}")
         e = ens[(ens.field == f) & (ens.N == N) & (ens.summary == s)].iloc[0]
         ax.errorbar([0.68, 0.95], [e.hpd68, e.hpd95], yerr=[2 * e.se68, 2 * e.se95], fmt="ko", ms=4, capsize=2, label="3-seed ensemble")
         ax.set_title(f"{f}, N={N}, {s}")
@@ -160,7 +160,7 @@ def f4_calibration():
     fig.supxlabel("nominal HPD level"); fig.supylabel("empirical coverage"); fig.tight_layout()
     worst = ens.loc[(ens.hpd68 - 0.68).abs().idxmax()]
     cap = f"""F4. NPE calibration: HPD coverage against nominal level.
-Panels 1-8 (one per field x N x summary): lines = per-seed coverage curves on each NPE's held-in test set ({', '.join(str(n) for n in sorted(ntest))} prior-drawn simulations; local run arrays results/wp2npe2/*/arrays.npz, not committed); black points = the 3-seed ensemble at 68% and 95% on {int(ens.n_test.iloc[0])} fresh prior-drawn simulations, +- 2 binomial s.e. (committed: {rel(ens_p)}).
+Panels 1-8 (one per field x N x summary): lines = per-seed coverage curves on each NPE's held-in test set ({', '.join(str(n) for n in sorted(ntest))} prior-drawn simulations; {rel(cur_p)}, exported from the run arrays results/wp2npe2/*/arrays.npz with their SHA-256 in its header); black points = the 3-seed ensemble at 68% and 95% on {int(ens.n_test.iloc[0])} fresh prior-drawn simulations, +- 2 binomial s.e. (committed: {rel(ens_p)}).
 Panel 9: the normalised-map CNN, per seed, at 68% and 95% on 5,000 fresh simulations ({rel(cm)}, {rel(cc)}).
 Grey band: +- 0.02 (the M3 ensemble criterion, CLAUDE.md sec. 3c); dashed: the diagonal.
 Ensemble pooled offset: HPD68 {ens.pooled_offset_hpd68.iloc[0]:+.4f}, HPD95 {ens.pooled_offset_hpd95.iloc[0]:+.4f}; configurations outside +-0.02: {int(ens.fail.sum())} of {len(ens)} (largest |HPD68 - 0.68|: {worst.field} N = {int(worst.N)} {worst.summary}, {worst.hpd68:.3f}).

@@ -137,17 +137,30 @@ For each notebook, this section gives:
 - **Result.** At L0, map (a) is at Monte Carlo level: the seed-mean error against the exact derivative is 0.39–1.03% per profile, raw variable. SOURCED: `results/summary/m4c_ladder.csv` (rung L0, variable raw, `err_vs_exact_derivative`). Label: dev.
 - **Execution (P0).** PASS, 1 s.
 
-## 5.8 `08_m5_cnn`: the CNN summary (M5)
+## 5.8 `08_m5_cnn`: the CNN summary (M5, post-fix)
 
-- **What it does.** Loads the CNN trainings on lognormal 64² maps. It shows coverage, the MPS-versus-CPU check, γ² of the learned summary (the DP1 conditional), WP2 on the CNN, and the Gaussianity of the whitened summaries.
+- **What it does.** Loads the post-fix M5 tables, from the CNN retrained on per-map normalised lognormal 64² maps (3 MPS seeds plus 1 CPU seed; m5-fix, tag `m5`, CLAUDE.md §3f). It shows:
+  - the revised device criterion (CPU against MPS vs MPS seed-to-seed);
+  - coverage on 5,000 fresh simulations;
+  - γ² of the learned summary (the DP1 conditional);
+  - WP2 on the CNN (paired, flag v2, unpaired K = 5);
+  - the unweighted and whitened map differences;
+  - the Gaussianity of the whitened summaries.
+
+  A banner at the top states that the pre-fix tables are superseded. Those tables appear only in a final "Superseded" section.
 - **Question.** Does a learned summary make the absorbed part detectable (γ² ≥ 280 would re-open M2b)? Does the influence map work on it?
-- **Inputs.** `results/wp2cnn*/` runs; `results/summary/m5_*.csv`, `m5fix_*.csv`.
+- **Inputs.** `results/summary/m5_norm_*.csv`, `m5fix_wp2_cnn_*.csv`, `m5fix_map_difference_whitened.csv`. The Superseded section loads the pre-fix tables `m5_mps_check.csv`, `m5_pairs_mps_vs_cpu_converged.csv`, `m5_cnn_*.csv` and `m5_gaussianity.csv`.
 - **Key figure.** The CNN panels of F3 (right) and F4 (panel 9).
 - **Result.**
-  - The DP1 conditional does not fire: the largest CNN γ² upper limit is 2.51, N = 64 only (SOURCED: CLAUDE.md §3f F4; `results/summary/m5_norm_cnn_gamma2_*.csv`).
-  - At K = 1 on the band, direct beats map (b) on the CNN: 0.035 against 0.072, from 332 cases (SOURCED: `results/summary/m5fix_wp2_cnn_median_error.csv`). Label: dev.
-- **Execution (P0).** PASS, 3 s, with two All-NaN RuntimeWarnings.
-- **Caveat (P0 inventory).** The notebook shows the **pre-fix** M5 tables (`m5_cnn_*`). The post-fix numbers quoted here are in `m5_norm_*` and `m5fix_wp2_cnn_*`, which the notebook does not load.
+  - The DP1 conditional does not fire: the largest CNN γ² upper limit is 2.51, N = 64 only (SOURCED: `results/summary/m5_norm_cnn_gamma2_*.csv`).
+  - At K = 1 on the band, direct beats map (b): 0.035 against 0.072, from 332 cases (SOURCED: `results/summary/m5fix_wp2_cnn_median_error.csv`).
+  - The device criterion is met: the CPU–MPS seed-0 shift is 0.294 σ_post, within the MPS seed-to-seed range 0.293–0.362 (SOURCED: `m5_norm_pairs_device_pairs.csv`, `m5_norm_pairs_seeds_mps.csv`).
+
+  Label: dev.
+- **Execution.**
+  - P0: PASS, 3 s, with two All-NaN RuntimeWarnings, on the old pre-fix version.
+  - P3b: the rewritten post-fix version PASS, 1.5 s, no warnings.
+- **Fixed in P3b.** The old notebook looked for `m5_mps_vs_cpu_converged.csv`, a name `scripts/train_cnn.py` never writes (it writes `m5_pairs_mps_vs_cpu_converged.csv`), and so skipped that comparison without saying so. The rewritten notebook loads the real file in the Superseded section, and states in section 1 where the post-fix device result is.
 
 ## 5.9 `09_wp3_location_model`: WP3 on the location model (M6)
 
