@@ -5,7 +5,7 @@ bibliography: references.bib
 link-citations: true
 ---
 
-*Assembled by `scripts/report/assemble_report.py` from `report/sections/` at branch `m8`, HEAD `5868d4b`. Labels: SOURCED / INFERRED / SPECULATIVE (CLAUDE.md §5); held-out verdicts are final; post hoc results are EXPLORATORY.*
+*Assembled by `scripts/report/assemble_report.py` from `report/sections/` at branch `m8`, HEAD `7d43705`. Labels: SOURCED / INFERRED / SPECULATIVE (CLAUDE.md §5); held-out verdicts are final; post hoc results are EXPLORATORY.*
 
 
 # 1. Summary
@@ -1081,7 +1081,7 @@ For each notebook, this section gives:
   - On held-out data the template-corrected residual is 0.278 against floor + 0.05 = 0.210, so the verdict is FAIL (confirmatory, final).
   - With the true θ as reference the residual would be 0.187 (EXPLORATORY), and most of the excess is in the two pixel families.
 
-  SOURCED: `results/summary/m7_partB_verdicts_dev_heldout.csv`, `m7_partB_diag_h_oracle_ref.csv` (via the F5 caption).
+  SOURCED: `results/summary/m7_partB_verdicts_dev_heldout.csv`, `results/summary/m7_partB_diag_h_oracle_ref.csv` (via the F5 caption).
 - **Execution (P3).** PASS, 3.8 s.
 
 ## 5.11 `11_m7b_theta_dependence`: θ-dependence of the template (M7b)
@@ -2036,7 +2036,7 @@ Rows: 61. Every `source_csv` path was checked to exist.
 
 # Appendix B. Reproducibility
 
-**Repository state.** Branch `m8`, assembled at HEAD `5868d4b` on 2027-01-01. `src/`, `configs/` and `tests/` are identical to `main` (`2b81d86`).
+**Repository state.** Branch `m8`, assembled at HEAD `7d43705` on 2027-01-01. `src/`, `configs/` and `tests/` are identical to `main` (`2b81d86`).
 
 **Tags** (`git tag -l -n1`; the branch `m7b` and the tag `m7b` share a name, so write `refs/tags/m7b`, section 7.2, I-9):
 
@@ -2050,6 +2050,7 @@ m6              M6 closed: WP3 analytic grid; DP3 rule does not fire; continue t
 m7              M7 closed: held-out verdicts final
 m7-dev          M7 freeze: Part A + mixture + registered section 4.4 (29 Dec 2026)
 m7b             M7b closed: held-out verdicts final
+m8              M8: report
 ```
 
 **Environment** (CLAUDE.md §7).

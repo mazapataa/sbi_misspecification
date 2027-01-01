@@ -1,0 +1,106 @@
+% M8 report, LaTeX version (M8 P7-LaTeX). Content source: report/sections/*.md, converted by
+% scripts/report/md_to_latex.py (sections, appendices B and C) and scripts/report/csv_to_longtable.py (appendix A).
+% Build: latexmk -lualatex -interaction=nonstopmode -halt-on-error main.tex   (biber is run by latexmk),
+%        then copy main.pdf to M8_report.pdf. Regenerate the section files first:
+%        python scripts/report/md_to_latex.py && python scripts/report/csv_to_longtable.py
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------- fonts (LuaLaTeX)
+\usepackage{fontspec}
+\usepackage{amsmath,amssymb,mathtools}
+\usepackage{bm}
+\usepackage{unicode-math}
+\directlua{luaotfload.add_fallback("reportfallback", {
+  "STIX Two Text:mode=node;",
+  "Libertinus Math:mode=node;",
+  "DejaVu Sans:mode=node;"})}
+\setmainfont{LibertinusSerif}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-BoldItalic, RawFeature={fallback=reportfallback}]
+\setsansfont{LibertinusSans}[Extension=.otf, UprightFont=*-Regular, BoldFont=*-Bold,
+  ItalicFont=*-Italic, BoldItalicFont=*-Bold, RawFeature={fallback=reportfallback}]
+\setmonofont{DejaVuSansMono}[Extension=.ttf, UprightFont=*, BoldFont=*-Bold, ItalicFont=*-Oblique,
+  BoldItalicFont=*-BoldOblique, Scale=0.80,
+  RawFeature={fallback=reportfallback}]
+\setmathfont{LibertinusMath-Regular.otf}
+
+% ---------------------------------------------------------------- layout and tools
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs,longtable,array}
+\usepackage{siunitx}
+\usepackage[dvipsnames]{xcolor}
+\usepackage{caption,subcaption}
+\captionsetup{font=small,labelfont=bf}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage{pdflscape}
+\usepackage{enumitem}
+\setlist{itemsep=1pt,topsep=3pt,parsep=0pt}
+\usepackage{fvextra}
+\setlength{\emergencystretch}{3em}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt plus 1pt}
+\setcounter{tocdepth}{2}
+
+\usepackage[backend=biber,style=authoryear-comp,maxcitenames=2,uniquename=false,uniquelist=false,
+  giveninits=true,doi=true,url=false,isbn=false]{biblatex}
+\addbibresource{../references.bib}
+
+\usepackage[colorlinks=true,linkcolor=MidnightBlue,citecolor=ForestGreen,urlcolor=RoyalBlue]{hyperref}
+\usepackage[capitalise,noabbrev]{cleveref}
+
+% ---------------------------------------------------------------- report macros
+% Label tags (CLAUDE.md section 5): small coloured tags, so the labels survive the conversion.
+\newcommand{\labtag}[2]{\textcolor{#1}{\textsf{\footnotesize\bfseries #2}}}
+\DeclareRobustCommand{\sourced}[1]{\labtag{ForestGreen}{SOURCED}#1}
+\DeclareRobustCommand{\inferred}[1]{\labtag{RoyalBlue}{INFERRED}#1}
+\DeclareRobustCommand{\speculative}[1]{\labtag{Plum}{SPECULATIVE}#1}
+\DeclareRobustCommand{\exploratory}[1]{\labtag{BurntOrange}{EXPLORATORY}#1}
+% Unverified statements stay visible, in red.
+\DeclareRobustCommand{\unverified}[1]{\textcolor{BrickRed}{[UNVERIFIED\if\relax\detokenize{#1}\relax\else: #1\fi]}}
+% File paths, code and commit hashes: typewriter, breakable after / and _ (inserted by the converter).
+\DeclareRobustCommand{\pathx}[1]{\mbox{}{\ttfamily\hyphenchar\font=-1 #1}}
+% Plain-text versions for PDF bookmarks.
+\pdfstringdefDisableCommands{\def\pathx#1{#1}\def\allowbreak{}\def\sourced#1{SOURCED}\def\inferred#1{INFERRED}%
+  \def\speculative#1{SPECULATIVE}\def\exploratory#1{EXPLORATORY}\def\unverified#1{[UNVERIFIED]}\def\hyperref[#1]#2{#2}}
+% EXPLORATORY blocks (block quotes of the Markdown source).
+\newenvironment{expbox}{\begin{quote}\small}{\end{quote}}
+
+% ---------------------------------------------------------------- front matter
+\title{Simulation-based inference under simulator misspecification: geometry, influence maps and template correction (M0--M7b report)}
+\author{Miguel A. Zapata}
+\date{1 January 2027}
+
+\tracinglostchars=2 % log every glyph missing from the fonts (checked by check_report.py [7])
+\begin{document}
+\maketitle
+\begin{abstract}
+\phantomsection\label{sec:1}%
+\input{sections/01_summary}
+\end{abstract}
+\clearpage
+\tableofcontents
+\listoffigures
+\clearpage
+
+\input{sections/02_objectives}
+\input{sections/03_theory}
+\input{sections/04_methods}
+\input{sections/05_notebooks}
+\input{sections/06_results}
+\input{sections/07_limitations}
+\input{sections/08_viability}
+\input{sections/09_open_questions}
+
+\clearpage
+\printbibliography[heading=bibintoc,title={References}]
+\smallskip
+{\small The bibliography is \pathx{report/references.bib}: only the rows of \pathx{report/references\_\allowbreak{}verified.csv} with status \emph{verified} (49 entries). The read status of each reference is in that CSV.}
+
+\clearpage
+\input{sections/appA_claims}
+\clearpage
+\input{sections/appB_reproducibility}
+\clearpage
+\input{sections/appC_symbols}
+\end{document}

@@ -1,4 +1,4 @@
-"""Checks on the assembled report (M8 P7). Reads report/M8_report.md; writes report/check_report_output.txt.
+r"""Checks on the assembled report (M8 P7). Reads report/M8_report.md; writes report/check_report_output.txt.
 
 1. NUMBERS: every decimal number on a line that cites a CSV (`results/summary/*.csv`, `report/data/*.csv`,
    `report/*.csv`) must match a value of one of the cited CSVs to the digits shown (|v - x| <= half a unit in the
@@ -23,6 +23,16 @@
 6. PRIORITY WORDS: sentences containing "novel", "new method" or "first" (excluding "first-order",
    "first version", "first author", "first launch/run/two", "first few/1-3 corrections" and similar
    non-priority uses listed in FIRST_OK) are listed for manual review. This check lists; it does not fail.
+
+LaTeX version (report/latex, M8 P7-LaTeX; run after latexmk has built main.pdf):
+7. LATEX LOG: main.log has 0 undefined citations, 0 undefined references, 0 missing figures and 0 missing glyphs
+   (\tracinglostchars=2), and main.blg has no biber warning or error. Overfull hboxes are counted; one above 10pt
+   in body text (everything but the landscape claims table of appendix A) fails; above 10pt in the claims table is listed.
+8. MARKDOWN vs LATEX: every numeric token (\d+ or \d+.\d+) of each Markdown section appears in its LaTeX section
+   (section 03 together with appC_symbols.tex, where its symbol table moved); missing tokens are listed and fail.
+9. LATEX NUMBERS: check 1 run on the LaTeX sections and appendices (paragraph = line; paths read from \pathx).
+10. LATEX CITATIONS: every key in \textcite/\parencite/\cite is in references.bib and verified.
+11. LATEX PRIORITY WORDS: check 6 on the LaTeX text (lists; does not fail).
 """
 import csv
 import re
@@ -129,20 +139,18 @@ def sentences(line):
     return [s for s in re.split(r"(?<=[.;:])\s+(?=[A-Z(*\[])", line) if s.strip()]
 
 
-def main():
-    text = MD.read_text()
-    lines = text.splitlines()
-    out, fails = [], {}
-
-    def log(s=""):
-        out.append(s)
-
-    # ---- 1. numbers ----
+def check_numbers(lines, name=""):
+    """Check [1] on a list of lines; returns (n_checked, n_lines, bad, n_record)."""
     n_checked, n_lines, bad, n_record = 0, 0, [], 0
     last_paths, in_code = [], False
     for i, ln in enumerate(lines, 1):
-        if ln.startswith("```"):
+        if ln.startswith("```") or ln.startswith("\\begin{Verbatim") or ln.startswith("\\end{Verbatim"):
             in_code = not in_code
+        if ln.startswith("\\begin{equation"):
+            in_code = True
+        if ln.startswith("\\end{equation"):
+            in_code = False
+            continue
         if in_code or ln.startswith("$$") or "\\tag{" in ln:
             continue
         paths = PATH_RE.findall(ln)
@@ -175,7 +183,56 @@ def main():
                 n_record += 1
                 continue
             if not ok:
-                bad.append((i, s, ", ".join(Path(f).name for f in files)))
+                bad.append((f"{name}{i}", s, ", ".join(Path(f).name for f in files)))
+    return n_checked, n_lines, bad, n_record
+
+
+def detex(s):
+    """LaTeX line of the generated sections -> text in the Markdown conventions (paths in backticks)."""
+    s = s.replace(r"\allowbreak{}", "")
+    s = re.sub(r"\\hyperref\[[^\]]*\]\{([^}]*)\}", r"\1", s)
+    s = s.replace(r"\{", "\x01").replace(r"\}", "\x02")
+    s = re.sub(r"\\pathx\{([^{}]*)\}", lambda m: "`" + m.group(1) + "`", s)
+    s = re.sub(r"\\(?:textcite|parencite|cite)\{([^{}]*)\}", lambda m: "`" + m.group(1) + "`", s)
+    for a, b in ((r"\_", "_"), (r"\%", "%"), (r"\&", "&"), (r"\#", "#"), (r"\$", "$"), ("\x01", "{"), ("\x02", "}"),
+                 (r"\textasciitilde{}", "~"), (r"\textasciicircum{}", "^"), (r"\textbackslash{}", "\\")):
+        s = s.replace(a, b)
+    return s
+
+
+TEXDIR = REP / "latex"
+SECTIONS = ["01_summary", "02_objectives", "03_theory", "04_methods", "05_notebooks", "06_results", "07_limitations",
+            "08_viability", "09_open_questions"]
+TOKEN_RE = re.compile(r"\d+(?:\.\d+)?")
+
+
+def priority_flags(lines):
+    flags, in_code = [], False
+    for i, ln in enumerate(lines, 1):
+        if ln.startswith("```"):
+            in_code = not in_code
+        if in_code:
+            continue
+        for s in sentences(ln):
+            if re.search(r"\bnovel", s, re.I) or re.search(r"\bnew method", s, re.I):
+                flags.append((i, s.strip()))
+            elif re.search(r"\bfirst\b", s, re.I):
+                rest = FIRST_OK.sub("", s)
+                if re.search(r"\bfirst\b", rest, re.I):
+                    flags.append((i, s.strip()))
+    return flags
+
+
+def main():
+    text = MD.read_text()
+    lines = text.splitlines()
+    out, fails = [], {}
+
+    def log(s=""):
+        out.append(s)
+
+    # ---- 1. numbers ----
+    n_checked, n_lines, bad, n_record = check_numbers(lines)
     fails["numbers"] = bad
     log(f"[1] NUMBERS: {n_checked} decimal numbers checked on {n_lines} lines that cite a CSV; {n_record} of them not in the "
         f"CSV but found verbatim in CLAUDE.md on a line that cites it (record-sourced); {len(bad)} mismatches")
@@ -277,24 +334,102 @@ def main():
         log(f"    line {i}: {n}: {s}")
 
     # ---- 6. priority words (manual review, not a failure) ----
-    flags, in_code = [], False
-    for i, ln in enumerate(lines, 1):
-        if ln.startswith("```"):
-            in_code = not in_code
-        if in_code:
-            continue
-        for s in sentences(ln):
-            if re.search(r"\bnovel", s, re.I) or re.search(r"\bnew method", s, re.I):
-                flags.append((i, s.strip()))
-            elif re.search(r"\bfirst\b", s, re.I):
-                rest = FIRST_OK.sub("", s)
-                if re.search(r"\bfirst\b", rest, re.I):
-                    flags.append((i, s.strip()))
+    flags = priority_flags(lines)
     log(f"[6] PRIORITY WORDS (manual review; not a failure): {len(flags)} sentences")
     for i, s in flags:
         log(f"    line {i}: {s[:220]}")
 
-    ok = not any(fails[k] for k in ("numbers", "citations", "links", "figures", "exploratory"))
+    # ---- 7-11. LaTeX version (report/latex; built by latexmk before this check) ----
+    log("")
+    log("LaTeX version (report/latex/main.tex -> M8_report.pdf)")
+    logf = TEXDIR / "main.log"
+    if not logf.exists():
+        fails["latex-log"] = ["report/latex/main.log not found: build the PDF first"]
+        log("[7] LATEX LOG: main.log not found")
+    else:
+        lg = logf.read_text(errors="ignore")
+        und_cit = re.findall(r"Citation [`']([^']+)' .*?undefined", lg)
+        und_ref = re.findall(r"(?:Reference|Hyper reference) [`']([^']+)' .*?undefined", lg)
+        miss_fig = re.findall(r"(?:File [`']([^']+)' not found|Unable to load picture[^\n]*)", lg)
+        miss_chr = re.findall(r"Missing character: [^\n]*", lg)
+        blg = (TEXDIR / "main.blg").read_text(errors="ignore") if (TEXDIR / "main.blg").exists() else ""
+        b_warn = re.findall(r"WARN - [^\n]*", blg) + re.findall(r"ERROR - [^\n]*", blg)
+        over = []
+        for m in re.finditer(r"Overfull \\hbox \(([\d.]+)pt too wide\) (?:in paragraph|in alignment|detected) at lines? (\d+)", lg):
+            srcs = re.findall(r"\(\./(sections/\w+\.tex|main\.tex)", lg[:m.start()])
+            over.append((float(m.group(1)), srcs[-1] if srcs else "main.tex", int(m.group(2))))
+        big = [o for o in over if o[0] > 10]
+        big_body = [o for o in big if "appA_claims" not in o[1]]
+        pages = re.search(r"Output written on main\.pdf \((\d+) pages", lg)
+        fails["latex-log"] = ([f"undefined citation {k}" for k in und_cit] + [f"undefined reference {k}" for k in und_ref]
+                              + [f"missing figure {k}" for k in miss_fig] + [f"missing glyph: {k}" for k in miss_chr]
+                              + [f"biber: {k}" for k in b_warn]
+                              + [f"overfull {w:.1f}pt in body text: {f} line {l}" for w, f, l in big_body])
+        log(f"[7] LATEX LOG: {pages.group(1) if pages else '?'} pages; undefined citations {len(und_cit)}, undefined "
+            f"references {len(und_ref)}, missing figures {len(miss_fig)}, missing glyphs {len(miss_chr)}, biber warnings/errors "
+            f"{len(b_warn)}; overfull hboxes {len(over)} in all (largest {max([o[0] for o in over], default=0):.1f}pt), "
+            f"{len(big)} above 10pt, {len(big_body)} of them in body text")
+        for s in fails["latex-log"]:
+            log("    " + s)
+        for w, f, l in big:
+            if (w, f, l) not in big_body:
+                log(f"    overfull {w:.1f}pt in the claims table (appendix A): line {l}")
+
+    # [8] every number of each Markdown section appears in its LaTeX section
+    miss_all, n_tok = [], 0
+    for n in SECTIONS:
+        md_t = (REP / "sections" / f"{n}.md").read_text()
+        tex_files = [TEXDIR / "sections" / f"{n}.tex"] + ([TEXDIR / "sections" / "appC_symbols.tex"] if n == "03_theory" else [])
+        tex_t = detex("\n".join(f.read_text() for f in tex_files if f.exists()))
+        md_tok = TOKEN_RE.findall(md_t.replace("−", "-"))
+        tex_set = set(TOKEN_RE.findall(tex_t))
+        n_tok += len(md_tok)
+        miss = sorted(set(t for t in md_tok if t not in tex_set), key=lambda x: float(x))
+        if miss:
+            miss_all.append((n, miss))
+    fails["md-vs-tex"] = miss_all
+    log(f"[8] MARKDOWN vs LATEX: {n_tok} numeric tokens in the 9 Markdown sections; tokens missing from the LaTeX section: "
+        f"{sum(len(m) for _, m in miss_all)}" + (" (section 03 is compared with 03_theory.tex + appC_symbols.tex, where its "
+                                                  "symbol table moved)"))
+    for n, m in miss_all:
+        log(f"    {n}: {', '.join(m)}")
+
+    # [9] numbers on LaTeX lines that cite a CSV match the CSV (check [1] on the LaTeX sections)
+    t_checked, t_lines, t_bad, t_rec = 0, 0, [], 0
+    for n in SECTIONS + ["appA_claims", "appB_reproducibility", "appC_symbols"]:
+        f = TEXDIR / "sections" / f"{n}.tex"
+        if f.exists():
+            c, l_, b, r = check_numbers([detex(x) for x in f.read_text().splitlines()], name=f"{n}.tex:")
+            t_checked, t_lines, t_rec = t_checked + c, t_lines + l_, t_rec + r
+            t_bad += b
+    fails["tex-numbers"] = t_bad
+    log(f"[9] LATEX NUMBERS: {t_checked} decimal numbers checked on {t_lines} LaTeX lines that cite a CSV; {t_rec} "
+        f"record-sourced (CLAUDE.md); {len(t_bad)} mismatches")
+    for i, s, f in t_bad:
+        log(f"    {i}: {s}  (cited: {f})")
+
+    # [10] every key cited in the LaTeX is in the .bib and verified
+    tex_all = "\n".join((TEXDIR / "sections" / f).read_text() for f in sorted(p.name for p in (TEXDIR / "sections").glob("*.tex")))
+    tex_all += (TEXDIR / "main.tex").read_text()
+    t_keys = set(k.strip() for g in re.findall(r"\\(?:textcite|parencite|cite|autocite)\{([^}]*)\}", tex_all) for k in g.split(","))
+    t_cbad = [f"key not in references.bib: {k}" for k in sorted(t_keys - bibkeys)]
+    t_cbad += [f"key not verified: {k} ({status.get(k, 'no row')})" for k in sorted(t_keys) if status.get(k) != "verified"]
+    if "\\addbibresource{../references.bib}" not in tex_all:
+        t_cbad.append("main.tex does not use ../references.bib")
+    fails["tex-citations"] = t_cbad
+    log(f"[10] LATEX CITATIONS: {len(t_keys)} distinct keys cited; {len(t_cbad)} problems")
+    for s in t_cbad:
+        log("    " + s)
+
+    # [11] priority words in the LaTeX text (manual review; not a failure)
+    t_flags = []
+    for n in SECTIONS:
+        t_flags += [(f"{n}.tex:{i}", s) for i, s in priority_flags([detex(x) for x in (TEXDIR / "sections" / f"{n}.tex").read_text().splitlines()])]
+    log(f"[11] LATEX PRIORITY WORDS (manual review; not a failure): {len(t_flags)} sentences")
+    for i, s in t_flags:
+        log(f"    {i}: {s[:220]}")
+
+    ok = not any(fails[k] for k in fails)
     log("")
     log("RESULT: " + ("ALL CHECKS PASS" if ok else "FAIL in: " + ", ".join(k for k in fails if fails[k])))
     res = "\n".join(out) + "\n"

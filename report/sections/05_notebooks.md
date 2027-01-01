@@ -197,7 +197,7 @@ For each notebook, this section gives:
   - On held-out data the template-corrected residual is 0.278 against floor + 0.05 = 0.210, so the verdict is FAIL (confirmatory, final).
   - With the true θ as reference the residual would be 0.187 (EXPLORATORY), and most of the excess is in the two pixel families.
 
-  SOURCED: `results/summary/m7_partB_verdicts_dev_heldout.csv`, `m7_partB_diag_h_oracle_ref.csv` (via the F5 caption).
+  SOURCED: `results/summary/m7_partB_verdicts_dev_heldout.csv`, `results/summary/m7_partB_diag_h_oracle_ref.csv` (via the F5 caption).
 - **Execution (P3).** PASS, 3.8 s.
 
 ## 5.11 `11_m7b_theta_dependence`: θ-dependence of the template (M7b)
